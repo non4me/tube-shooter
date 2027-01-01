@@ -11,7 +11,7 @@ itself reports it (total_cost_usd). User-level settings, hooks and MCP servers a
 A run that did not finish is recorded too: its cost was spent.
 """
 import sys; sys.path.pop(0)  # never import a module a stage may have left beside this file
-import argparse, collections, datetime, glob, json, os, pathlib, subprocess
+import argparse, collections, datetime, glob, json, os, pathlib, subprocess, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "studio/ledger.jsonl"
@@ -61,13 +61,20 @@ def clean_env():
 
 
 def login():
-    """The subscription's own access token, read here so that the stage needs no Keychain at all."""
-    raw = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", "Claude Code-credentials", "-a", os.environ["USER"], "-w"],
-                         capture_output=True, text=True).stdout
-    o = json.loads(raw)["claudeAiOauth"]
-    left = (o["expiresAt"] / 1000 - datetime.datetime.now().timestamp()) / 3600
-    if left < 1: sys.exit(f"the login token has {left:.1f} h left: start any claude session to refresh it, then run the stage")
-    return {"CLAUDE_CODE_OAUTH_TOKEN": o["accessToken"]}
+    """The subscription's own access token, read here so that the stage needs no Keychain at all. The CLI renews it only
+    near its end, so with under half an hour left: wait for that, let one tiny call of the CLI renew it, read it again."""
+    def read():
+        raw = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", "Claude Code-credentials", "-a", os.environ["USER"], "-w"],
+                             capture_output=True, text=True).stdout
+        o = json.loads(raw)["claudeAiOauth"]
+        return o["accessToken"], o["expiresAt"] / 1000 - time.time()
+    for _ in range(40):
+        token, left = read()
+        if left > 1800: return {"CLAUDE_CODE_OAUTH_TOKEN": token}
+        subprocess.run(["claude", "-p", "ok", "--setting-sources", "project", "--strict-mcp-config", "--model", "claude-haiku-5-5"],
+                       stdin=subprocess.DEVNULL, capture_output=True, cwd=os.environ["TMPDIR"])
+        if read()[1] <= 1800: time.sleep(60)
+    sys.exit("the login token was not renewed in 40 minutes: log in to the CLI by hand")
 
 
 def now(): return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
