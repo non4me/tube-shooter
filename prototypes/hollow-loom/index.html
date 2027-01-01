@@ -198,6 +198,7 @@ function startRun() {
   G = rules.create(newSeed()); look.fx.scraps.length = look.fx.pops.length = 0; look.setTube(G);
   scene = 'play'; sceneT = 0; freeze = 0; resumeT = 0; gnawT = 0; target = null; netQueue = []; thumb.id = null; thumb.fire = false; fresh = null; steer = null; lastKeyMove = null;
   if (dirs.length) fresh = dirs[dirs.length - 1].name;
+  look.warm(); sound.play('tube');
 }
 
 // ---- What happened: sounds, prompts ------------------------------------------------------------------------
@@ -273,18 +274,18 @@ const pulse = () => settings.reduced ? 1 : 0.86 + 0.14 * Math.sin(now * Math.PI 
 const CONTROLS = [['MOUSE', 'point to move', 'hold left: fire', 'hold right: net'], ['KEYS', 'arrows or WASD', 'Space: fire', 'hold X: net'], ['TOUCH', 'drag: move, fire', 'tap: pin the net', 'sweep and lift']];
 function drawTitle() {
   const W = look.W, H = look.H, tall = W < H, s = size(1);
-  look.play(G, rules, 1, {}); veil(0.34);
+  look.play(G, rules, 1, {}); veil(0.34 + 0.56 * (1 - look.ease(sceneT / 2.4))); // the lamp comes up slowly
   const px = Math.min(W * 0.105, H * 0.15), ty = tall ? H * 0.14 : H * 0.135; wordmark('HOLLOW LOOM', W / 2, ty, px);
   text(`BEST ${best}`, W / 2, ty + px * 0.95, size(1.15), INK.craft, 'center', 700, 1);
-  const lw = Math.min(W - 20, s * 42), row = tall ? s * 3.4 : s * 1.95, top = tall ? H * 0.36 : H * 0.40, ph = row * 3 + s * 0.8;
+  const lw = Math.min(W - 20, s * 42), row = tall ? s * 3.4 : s * 1.95, top = tall ? look.cy + look.U * 1.18 : H * 0.40, ph = row * 3 + s * 0.8;
   look.plate(W / 2, top + ph / 2 - s * 0.4, lw, ph, 0.82);
   CONTROLS.forEach((c, i) => {
     const y = top + i * row + row / 2, x = W / 2 - lw / 2;
-    if (tall) { text(c[0], x + 14, y - s * 0.72, s, INK.thread, 'left', 800, 1); const col = (lw - 28) / 3; c.slice(1).forEach((t, k) => text(t, k === 0 ? x + 14 : k === 1 ? x + 14 + col * 1.5 : x + lw - 14, y + s * 0.62, Math.min(s, lw / 27), INK.text, ['left', 'center', 'right'][k], 500)); }
+    if (tall) { text(c[0], x + 14, y - s * 0.72, s, INK.thread, 'left', 800, 1); const col = (lw - 28) / 3; c.slice(1).forEach((t, k) => text(t, k === 0 ? x + 14 : k === 1 ? x + 14 + col * 1.5 : x + lw - 14, y + s * 0.62, s, INK.text, ['left', 'center', 'right'][k], 500)); }
     else { text(c[0], x + s * 1.2, y, s, INK.thread, 'left', 800, 1); c.slice(1).forEach((t, k) => text(t, x + lw * (0.19 + k * 0.28), y, s, INK.text, 'left', 500)); }
   });
-  ctx.globalAlpha = pulse(); text(device === 'touch' ? 'TAP TO START' : 'PRESS ENTER OR CLICK', W / 2, tall ? top + ph + s * 2.4 : H * 0.72, size(1.35), INK.craft, 'center', 800, 1.5); ctx.globalAlpha = 1;
-  twoButtons(tall ? H * 0.9 : H - 48, !tall);
+  ctx.globalAlpha = pulse(); text(device === 'touch' ? 'TAP TO START' : 'PRESS ENTER OR CLICK', W / 2, tall ? look.cy : H * 0.72, size(1.35), INK.craft, 'center', 800, 1.5); ctx.globalAlpha = 1;
+  twoButtons(tall ? Math.min(H - 40, top + ph + s * 3.4) : H - 48, !tall);
 }
 function drawHud(hidePause) {
   const W = look.W, s = size(1), pad = Math.max(12, s * 0.9), top = pad, live = Math.max(best, G.score);
@@ -294,7 +295,7 @@ function drawHud(hidePause) {
   const bx = W - pad - 22 + 6, by = top + 18;
   if (!hidePause) { button('pause', '', bx, by, { w: 44 }); ctx.fillStyle = INK.text; for (const k of [-1, 1]) ctx.fillRect(bx + k * 5 - 2.5, by - 9, 5, 18); }
   const lw = Math.min(W < 520 ? 17 : 34, W * 0.03 + 6), n = G.lives; // lives: small shuttles, the one in play among them
-  for (let i = 0; i < n; i++) { ctx.save(); ctx.translate(bx - 34 - lw / 2 - i * (lw + 5), by); ctx.rotate(-0.5); const big = look.fx.lifeT > 0 && i === n - 1 ? 1.4 : 1; ctx.scale(big, big); look.shuttle(ctx, lw * 1.1, lw * 0.38, { nozzle: false, thread: 8 }); ctx.restore(); }
+  for (let i = 0; i < n; i++) { ctx.save(); if (W < 520) ctx.translate(bx + 22 - lw / 2 - i * (lw + 5), by + 36); else ctx.translate(bx - 34 - lw / 2 - i * (lw + 5), by); ctx.rotate(-0.5); const big = look.fx.lifeT > 0 && i === n - 1 ? 1.4 : 1; ctx.scale(big, big); look.shuttle(ctx, lw * 1.1, lw * 0.38, { nozzle: false, thread: 8 }); ctx.restore(); }
   drawSpool(pad, look.H - pad);
 }
 function drawSpool(x, y) { // the bobbin: eight turns of thread
@@ -330,14 +331,15 @@ function drawPrompt() {
   const x = look.cx + G.tube.v[0] * look.U, y = far ? look.middle(G.tube.n >> 1, 1)[1] - s * 2.6 : look.cy + G.tube.v[1] * look.U;
   const words = what === 'move' ? ['MOVE'] : what === 'fire' ? ['HOLD TO FIRE'] : device === 'touch' ? ['TAP,', 'SWEEP,', 'LIFT'] : ['HOLD,', 'SWEEP,', 'LET GO'];
   const name = device === 'mouse' ? 'mouse' : device === 'touch' ? 'thumb' : what === 'move' ? 'ARROWS' : what === 'fire' ? 'SPACE' : 'X';
-  const tall = s * 2.1, wide = name === 'mouse' || name === 'thumb' ? tall * (side ? 0.8 : 1.5) : Math.max(tall * 0.8, name.length * tall * 0.34 + tall * 0.4), total = words.join(' ').length * s * 0.66, w = wide + total + s * 2;
+  const tall = s * 2.1, wide = name === 'mouse' || name === 'thumb' ? tall * (side ? 0.8 : 1.5) : Math.max(tall * 0.8, name.length * tall * 0.34 + tall * 0.4), total = words.join(' ').length * s * 0.6, w = wide + total + s * 2;
   look.plate(x, y, w, s * 2.9, 0.66); icon(name, x - w / 2 + s * 0.6 + wide / 2, y, tall, side);
   const at = what !== 'net' ? 0 : !G.thread ? 0 : rules.laid(G) < 3 ? 1 : 2; let px = x - w / 2 + wide + s * 1.2;
   words.forEach((t, k) => { px += text(t, px, y + 1, s, words.length > 1 && k === at ? INK.thread : INK.text, 'left', 800) + s * 0.32; });
   if (what === 'net') { // the way to sweep: clockwise along the rim from the pin
-    const from = G.thread ? G.thread.pin : G.craft.lane, pts = []; for (let k = 0; k <= 2; k++) pts.push(look.middle(Geo.lane(G.tube, from + k), 0.17));
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; const a = Math.atan2(pts[2][1] - pts[1][1], pts[2][0] - pts[1][0]), h = look.U * 0.085, e = pts[2];
+    const from = G.thread ? G.thread.pin : G.craft.lane, pts = []; for (let k = 0; k <= 2; k++) pts.push(look.middle(Geo.lane(G.tube, from + k), 0.1));
+    ctx.globalAlpha = 0.8; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; const a = Math.atan2(pts[2][1] - pts[1][1], pts[2][0] - pts[1][0]), h = look.U * 0.085, e = pts[2];
     for (const pass of [['#06211F', h * 0.75], [INK.thread, h * 0.36]]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.moveTo(e[0] + Math.cos(a + 2.5) * h, e[1] + Math.sin(a + 2.5) * h); ctx.lineTo(e[0], e[1]); ctx.lineTo(e[0] + Math.cos(a - 2.5) * h, e[1] + Math.sin(a - 2.5) * h); ctx.stroke(); }
+    ctx.globalAlpha = 1;
   }
 }
 function drawChange() {
@@ -354,7 +356,7 @@ function drawPause() {
   text(device === 'touch' ? '' : 'P: resume    R: restart', x, y + s * 7.4, s, INK.dim, 'center', 500);
 }
 function drawOver() {
-  look.play(G, rules, 1, {}); veil(0.62); const x = look.W / 2, s = size(1), y = look.H * 0.48, w = Math.min(look.W - 24, s * 30); look.plate(x, y, w, s * 20.5, 0.88);
+  look.play(G, rules, 1, {}); veil(0.42); const x = look.W / 2, s = size(1), y = look.H * 0.48, w = Math.min(look.W - 24, s * 30); look.plate(x, y, w, s * 20.5, 0.84);
   text('GAME OVER', x, y - s * 7.7, size(2.2), INK.craft, 'center', 800, 3);
   text('SCORE', x, y - s * 5.2, s, INK.dim, 'center', 700, 1); text(String(G.score), x, y - s * 3.2, size(2.5), INK.text, 'center', 800);
   if (newBest) text('NEW BEST', x, y - s * 0.9, size(1.25), INK.thread, 'center', 800, 2); else text(`BEST ${best}`, x, y - s * 0.9, size(1.1), INK.dim, 'center', 700, 1);

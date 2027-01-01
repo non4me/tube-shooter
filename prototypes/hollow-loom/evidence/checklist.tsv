@@ -1,0 +1,24 @@
+L1	pass	evidence/level-8.jpg	silk walls with sheen and weave, warm lamp at the rim, lit paper insects
+L2	pass	evidence/figures.png	pointed shuttle; wings, plates, shell and legs; four-point spark; no shared outline
+L3	pass	evidence/level-8.jpg	craft, thread and spits brightest, insects next, tube dark
+L4	pass	evidence/level-8.jpg	the colours of numbers 10 are used
+L5	pass	evidence/level-10.jpg	woven diamonds stay on netted lanes and deepen with up to three falls
+L6	pass	evidence/level-3-river.jpg	craft on the near rim, lanes in perspective, a stretched line at risk; everything drawn
+L7	pass	evidence/level-3-river.jpg	true perspective s(d), fixed view, whole rim on screen
+F1	pass	rules.js:197	mouse, keys and touch events were sent in a throwaway input test; the craft and gun answered as in numbers 3 and 4
+F2	pass	evidence/net-falling.jpg	pin, stretch, give back, taut, drop, cut and mend ran in the input test
+F3	pass	rules.js:305	climb, hover and spit, dodge, armour with push-back
+F4	pass	rules.js:68	ten tables match the contract counts; levels 11 to 32 ran and drew
+F5	pass	rules.js:129	lives, extra lives, pops; best read back from storage in the input test
+F6	pass	evidence/level-change.jpg	title, pause, wipe, game over shots on disk; R restarts
+F7	not_assessed	sound.js:16	every event of numbers 10 has a sound line and a run rendered audible sound, but nobody has listened; mute and FLASHING work
+M1	pass	evidence/title.jpg	lamp comes up over 2.4 s, three control lines, Enter or click starts
+M2	pass	config.js:131	first group is one miller placed two lanes clockwise; prompts MOVE, then HOLD TO FIRE
+M3	pass	evidence/level-1-group-3.jpg	three millers from the craft lane, net prompt with the clockwise arrow
+M4	pass	evidence/net-falling.jpg	net falls, millers burst, x3 and 450 rise, the pattern stays
+M5	not_assessed	-	an empty item: only the brief's own "(guessed)" mark
+C1	pass	config.js:131	level 1 has millers only and no spits; level 2 brings lacewings
+C2	not_assessed	config.js:133	level 3 brings silverfish and spits together as written; how hard it feels needs a person
+C3	not_assessed	config.js:134	weevils with 8 hits come at level 4; whether the net feels like the answer needs a person
+C4	pass	rules.js:148	life lost, 0.9 s stop, play goes on; the last one ends the run
+C5	not_assessed	rules.js:68	speed, groups and spits grow after level 10; run length needs people

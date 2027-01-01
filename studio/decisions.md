@@ -7,3 +7,8 @@
 - 2027-01-01 · stage 2 · No end boss (usual for shoot-em-up): the arcade sheet leads, so the game is an endless score chase.
 - 2027-01-01 · stage 2 · Speeds and group sizes were set with a throwaway model of the rules, not kept; stage 7 must measure again.
 - 2027-01-01 · stage 2 · Review 1 applied; finding 8 keys the steep-lane rule to the key that made the last move, not the last key pressed.
+- 2027-01-01 · stage 3 · Code split into config.js, rules.js (no canvas, DOM, sound or clock), look.js, sound.js and index.html (input, screens, loop) instead of the starter's one script; still opens by double click.
+- 2027-01-01 · stage 3 · Thread is drawn over the rim, not under it as the draw order in numbers 10 says: the cord lies on the rim and must cover it.
+- 2027-01-01 · stage 3 · Added beyond numbers.md: a faint light down the craft's lane, a teal tint on threaded lanes, the 6 px shake also when a life is lost, "MENDED" pops.
+- 2027-01-01 · stage 3 · Prompts sit at V in the tube's middle; on River (V off the cloth) above the far end, so they hide no enemy.
+- 2027-01-01 · stage 3 · A throwaway input and edge-case test and a frame timer were run outside the repo at the owner's request for checks; not kept (stage 7 writes the real tests).

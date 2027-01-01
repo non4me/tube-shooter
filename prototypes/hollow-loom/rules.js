@@ -204,7 +204,7 @@ function makeRules(tune, TABLES) {
       if (c.cool <= 0 && moveCraft(G, cmd.dir)) { c.keyMoves++; c.cool = c.keyMoves === 1 ? tune.keyFirstSteps : tune.keyNextSteps; }
       return;
     }
-    c.keyMoves = 0;
+    if (c.keyMoves) { c.keyMoves = 0; c.cool = Math.min(c.cool, tune.pointerSteps); } // a pointer does not wait out the keys' delay
     if (c.cool > 0) return;
     if (Math.abs(c.slide) >= 1) {
       const d = Math.sign(c.slide);

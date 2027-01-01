@@ -1,0 +1,47 @@
+time	2027-01-01 12:50:45
+keep	lines	0	pinned	0
+checklist	L1	unlisted	-	Look: a tube of taut indigo silk in a dark room, lit from the player's side by one warm lamp; insects cut like dark paper with one glowing colour each; never a bare neon wireframe on black. *(guessed)*	
+checklist	L2	unlisted	-	Shapes: the craft is a smooth pointed weaver's shuttle; enemies are winged, legged or plated; enemy shots are hard four-point sparks. No two share an outline. *(guessed)*	
+checklist	L3	unlisted	-	Values: craft, thread and enemy shots are brightest, enemies next, and the tube stays dark and low in contrast. *(guessed)*	
+checklist	L4	unlisted	-	Palette: ivory craft, teal thread, one colour for each enemy, pink-and-white enemy shots, black frayed holes with an amber edge, on indigo night. *(guessed)*	
+checklist	L5	unlisted	-	Signature: every lane a net falls down keeps a woven pattern on its wall, so a well-played tube ends the level as patterned cloth. *(guessed)*	
+checklist	L6	unlisted	-	References: the tube-shooter genre (a craft on the near rim, lanes in perspective); Qix (stretching a line is the risk). Every figure drawn, no emoji, no plain circles. *(guessed)*	
+checklist	L7	unlisted	-	View: 2D canvas drawn in true perspective · Camera: fixed, looking down the tube, the whole rim always on screen.	
+checklist	F1	unlisted	-	The craft moves lane by lane and at once, by mouse, keyboard or one thumb, and its gun fires down its lane (numbers 3, 4)	
+checklist	F2	unlisted	-	The net: pin, stretch, drop, the ×n catch, thread earned by gun kills, cut by whatever reaches it, mends holes (numbers 5)	
+checklist	F3	unlisted	-	4 enemy kinds, each attacking differently: miller, lacewing, silverfish, weevil (numbers 6)	
+checklist	F4	unlisted	-	Ten levels on ten tube shapes, then an endless rule that keeps getting harder (numbers 2, 8)	
+checklist	F5	unlisted	-	Three lives, extra lives at scores, score pops, and a best score kept between visits (numbers 7)	
+checklist	F6	unlisted	-	Title, play, level change by a sideways cloth wipe, pause and game over, with restart on one key (numbers 9)	
+checklist	F7	unlisted	-	Synthesised sound for every event, mute, and a reduced-flash setting (numbers 9, 10)	
+checklist	M1	unlisted	-	The title shows the craft on a slowly lit hexagon tube with the controls in three short lines; one click or key starts.	
+checklist	M2	unlisted	-	*(guessed)* A single moth climbs two lanes away and the prompt says how to move, then how to fire.	
+checklist	M3	unlisted	-	*(guessed)* The third group is three moths side by side, the first climbing at the craft, and the prompt says how to net and which way to sweep.	
+checklist	M4	unlisted	-	*(guessed)* The player pins, sweeps across three lanes and lets go: the net falls, three moths burst, "×3" pops, and the lanes keep their pattern.	
+checklist	M5	unlisted	-	*(guessed)*	
+checklist	C1	unlisted	-	Level 1 is gentle, and only an ignored moth can hurt; level 2 brings the first slow shots.	
+checklist	C2	unlisted	-	*(guessed)* The first real trouble is level 3, one to two minutes in: shots come up the lanes while dodging silverfish pull the aim away.	
+checklist	C3	unlisted	-	*(guessed)* Level 4 adds armoured weevils that soak up the gun and make the net the quick answer.	
+checklist	C4	unlisted	-	*(guessed)* A hit costs one of three lives and the level goes on from there; the last life ends the run.	
+checklist	C5	unlisted	-	*(guessed)* A first run lasts 2 to 4 minutes and a practised one 10 to 15, because speed, group size and shots keep growing after level 10.	
+browser	HeadlessChrome/145.0.7632.6
+scene	play	0	title
+scene	play	1	play
+digits	log	bold 21.528px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	3.793
+digits	log	800 29.016px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	5.227
+digits	log	600 18.72px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	3.335
+digits	log	800 22.464px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	4.003
+digits	log	800 18.72px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	3.435
+digits	log	800 34.0704px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	6.139
+digits	log	800 23.4px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	4.182
+measure	step-time	play	0.095	1.300	559
+lane	play	stop	9.3	166
+uncaught	play	0
+text	play	canvas	18,15,83,29	25.1	9.82	inside	SCORE
+text	play	canvas	18,38,74,59	38.6	17.00	inside	300
+text	play	canvas	18,69,106,83	25.0	9.74	inside	BEST 300
+text	play	canvas	593,22,683,38	30.0	14.93	inside	LEVEL 1
+text	play	canvas	18,652,98,665	25.1	10.74	inside	THREAD
+screen	play	drawn
+shot	play	prototypes/hollow-loom/evidence/play.png
+responds	changed	0

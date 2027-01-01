@@ -126,7 +126,7 @@ window.TABLES = {
     W: { name: 'Weevil', brain: 'climb', climb: 0.10, hits: 8, gnaw: 3.5, points: 200, color: '#FF9A3D', note: 'A3',
       push: 0.04, pushMax: 0.95 },
   },
-  // Levels (8). trio: groups with a fixed first lane, counted from the craft's lane at that moment.
+  // Levels (8). place: groups (from 0) with a fixed first lane, counted from the craft's lane at that moment.
   levels: [
     { f: 1.00, gap: 2.3, spits: 0, groups: 'M M MMM M MM M MMM MM M MMM', place: { 0: 2, 2: 0 } },
     { f: 1.10, gap: 2.2, spits: 2, groups: 'M MM L MMM M L MM MMM L MM M MMM LM MM' },

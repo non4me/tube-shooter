@@ -7,7 +7,7 @@
 'use strict';
 const INK = { room: '#0B0E1F', wallA: '#171C3A', wallB: '#1C2245', line: '#3A4470', notch: '#C9B98A', thread: '#35E0C8', rim: '#8E97C4',
   shot: '#FFE7A8', craft: '#FFF4D6', spit: '#FF3FA4', amber: '#FFB347', text: '#F4EFE2', paper: '#120F22', dim: '#B9B6C4',
-  weave: ['#272E5B', '#2E3568', '#343C73'] };
+  weave: ['#2C3365', '#30386C', '#343C73'] };
 const TAU = Math.PI * 2;
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, k) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
@@ -135,7 +135,7 @@ function makeLook(canvas, tune, TABLES, settings) {
     const a = middle(i, 0), b = middle(i, 1), base = i % 2 ? INK.wallB : INK.wallA, t = tube.tangents[i];
     const sheen = 0.5 + 0.5 * (t[0] * 0.55 - t[1] * 0.83); // lit from the lower left, so the cloth turns in the light
     const w = g.createLinearGradient(a[0], a[1], b[0], b[1]);
-    w.addColorStop(0, mix(base, '#4E4672', 0.06 + 0.30 * sheen)); w.addColorStop(0.22, mix(base, '#39407A', 0.30 * sheen)); w.addColorStop(0.36, mix(base, '#4A5296', 0.06 + 0.34 * sheen)); w.addColorStop(0.5, mix(base, '#2B3160', 0.2 * sheen)); w.addColorStop(0.8, base); w.addColorStop(1, mix(base, '#070915', 0.55));
+    w.addColorStop(0, mix(base, '#4E4672', 0.04 + 0.20 * sheen)); w.addColorStop(0.22, mix(base, '#39407A', 0.30 * sheen)); w.addColorStop(0.36, mix(base, '#4A5296', 0.06 + 0.34 * sheen)); w.addColorStop(0.5, mix(base, '#2B3160', 0.2 * sheen)); w.addColorStop(0.8, base); w.addColorStop(1, mix(base, '#070915', 0.55));
     g.save(); g.beginPath(); lanePath(g, i, 0, 1); g.fillStyle = w; g.fill(); g.strokeStyle = base; g.lineWidth = 0.7; g.stroke(); g.clip();
     for (let k = 1; k < 9; k++) { // warp
       const u = (k + noise(i * 17 + k) * 0.7 - 0.35) / 9, p = across(i, u, 0), q = across(i, u, 1);
@@ -146,7 +146,7 @@ function makeLook(canvas, tune, TABLES, settings) {
     }
     g.restore();
     weave(g, i, n, 1);
-    const lamp = g.createLinearGradient(a[0], a[1], b[0], b[1]); lamp.addColorStop(0, 'rgba(255,176,96,0.13)'); lamp.addColorStop(0.4, 'rgba(255,160,90,0.035)'); lamp.addColorStop(0.7, 'rgba(255,160,90,0)');
+    const lamp = g.createLinearGradient(a[0], a[1], b[0], b[1]); lamp.addColorStop(0, 'rgba(255,176,96,0.07)'); lamp.addColorStop(0.4, 'rgba(255,160,90,0.02)'); lamp.addColorStop(0.7, 'rgba(255,160,90,0)');
     g.beginPath(); lanePath(g, i, 0, 1); g.fillStyle = lamp; g.fill();
     for (const j of [i, i + 1]) { const p = edge(j, 0), q = edge(j, 1); g.strokeStyle = INK.line; g.lineWidth = 1.5; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
     const p = edge(i, 1), q = edge(i + 1, 1); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
@@ -195,6 +195,17 @@ function makeLook(canvas, tune, TABLES, settings) {
   function figure(g, kind, x, y, w, a, time, o) {
     const m = motion[kind], f = Math.floor((((time * m.pace) % 1) + 1) % 1 * m.frames), c = sprite(kind, f, !!(o && o.lit), o && o.hp !== undefined && TABLES.kinds[kind].hits > 1 ? o.hp : 0, w);
     g.save(); g.translate(x, y); g.rotate(a); g.drawImage(c, -w * 0.8, -w * 0.8, w * 1.6, w * 1.6); g.restore();
+  }
+
+  let ahead = []; // sprites still to draw: two a step from the title on, so none is drawn first in the thick of it
+  function plan() {
+    sprites.clear(); ahead = [];
+    const px = [1, 0.6, 0.38, 0.22].map(k => tune.bodyMaxU * U * k).concat(tune.bodyMinPx), sizes = [...new Set(px.map(p => SIZES.find(s => s >= p * R) || 320))];
+    for (const kind in figures) for (const size of sizes) for (let f = 0; f < motion[kind].frames; f++) {
+      const hits = TABLES.kinds[kind].hits; for (let hp = hits > 1 ? hits : 0; hp >= (hits > 1 ? 1 : 0); hp--) ahead.push([kind, f, false, hp, size / R]);
+      if (kind === 'L') ahead.push([kind, f, true, 0, size / R]);
+    }
+    ahead.reverse();
   }
 
   // ---- Craft: a weaver's shuttle ------------------------------------------------------------------
@@ -269,7 +280,7 @@ function makeLook(canvas, tune, TABLES, settings) {
       const p = edge(j, 0), r = Math.max(2.2, U * 0.0125); ctx.fillStyle = '#0C0E20'; ctx.beginPath(); ctx.arc(p[0], p[1], r * 1.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#C6B9B4'; ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.85, 0, TAU); ctx.fill();
     }
   }
-  function drawHole(i) {
+  function drawHole(i, holes) {
     const n = 9, deep = k => 0.11 + 0.055 * noise(i * 7 + k * 3.1) + (k % 2 ? 0.035 : -0.02);
     ctx.beginPath(); const a = edge(i, -0.012), b = edge(i + 1, -0.012); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
     const torn = []; for (let k = n; k >= 0; k--) torn.push(across(i, k / n, k === 0 || k === n ? 0.03 : deep(k)));
@@ -277,7 +288,7 @@ function makeLook(canvas, tune, TABLES, settings) {
     ctx.beginPath(); torn.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = INK.amber; ctx.lineWidth = Math.max(1.8, U * 0.009); ctx.lineJoin = 'miter'; ctx.stroke();
     ctx.strokeStyle = alpha(INK.amber, 0.75); ctx.lineWidth = 1.1; ctx.beginPath(); // frayed ends
     for (let k = 1; k < n; k++) { const p = across(i, k / n, deep(k)), q = across(i, k / n + 0.05 * (noise(k + i) - 0.5), deep(k) - 0.05 - 0.03 * noise(k * 5 + i)); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
-    for (const s of [0, 1]) for (let k = 0; k < 4; k++) { const p = across(i, s, 0), q = across(i, s + (s ? -1 : 1) * (0.1 + 0.11 * noise(k + i * 3)), -0.02 + k * 0.016); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+    for (const s of [0, 1]) for (let k = 0; k < (holes[root.Geo.lane(tube, i + (s ? 1 : -1))] ? 0 : 4); k++) { const p = across(i, s, 0), q = across(i, s + (s ? -1 : 1) * (0.1 + 0.11 * noise(k + i * 3)), -0.02 + k * 0.016); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
     ctx.stroke();
   }
   function drawGnaw(e) { // the wedge that fills up under a landed enemy
@@ -349,8 +360,8 @@ function makeLook(canvas, tune, TABLES, settings) {
       if (e.type === 'kill') { pop(p[0], p[1], String(e.points), textSize(1), mix(c, '#FFFFFF', 0.4)); fx.gainT = 0.2; }
     } else if (e.type === 'bounce') { const p = middle(e.lane, 0); tear(p[0], p[1], bodyAt(e.lane, 0), TABLES.kinds[e.kind].color, scraps()); }
     else if (e.type === 'hit') { const p = middle(e.lane, e.d); tear(p[0], p[1], bodyAt(e.lane, e.d) * 0.55, TABLES.kinds[e.kind].color, 3); }
-    else if (e.type === 'shot') { fx.recoil = 1; fx.flash = 0.06; }
-    else if (e.type === 'sideshot') { fx.recoil = 1; for (const to of e.to) fx.rays.push({ from: e.lane, to, t: 0 }); }
+    else if (e.type === 'shot') { fx.recoil = 1; fx.flash = 0.2; }
+    else if (e.type === 'sideshot') { fx.recoil = 1; for (const to of e.to) { const r = fx.rays.find(q => q.to === to); if (r) r.t = 0; else fx.rays.push({ to, t: 0 }); } }
     else if (e.type === 'drop') {
       if (e.n >= tune.bigCatch && !settings.reduced) fx.shakeT = tune.shakeTime;
       if (e.n) { const mid = e.lanes[Math.floor((e.lanes.length - 1) / 2)], p = e.lanes.length % 2 ? middle(mid, 0.16) : (() => { const a = middle(mid, 0.16), b = middle(e.lanes[Math.floor(e.lanes.length / 2)], 0.16); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; })(); const big = textSize(1.5 + Math.min(8, e.n) * 0.16); pop(p[0], p[1], '\u00d7' + e.n, big, INK.thread); pop(p[0], p[1] + big * 0.95, String(e.sum), textSize(1.25), INK.text); }
@@ -367,11 +378,12 @@ function makeLook(canvas, tune, TABLES, settings) {
   /** Effects move with the fixed step. */
   function step(G) {
     const dt = 1 / 60; fx.t += dt;
+    for (let i = 0; i < 2 && ahead.length; i++) sprite(...ahead.pop());
     for (const k of ['shakeT', 'flash', 'tautT', 'dryT', 'pinT', 'gainT', 'lifeT']) fx[k] = Math.max(0, fx[k] - dt);
     fx.recoil *= 0.72;
     for (const s of fx.scraps) s.t += dt; fx.scraps = fx.scraps.filter(s => s.t < s.life);
     for (const p of fx.pops) p.t += dt; fx.pops = fx.pops.filter(p => p.t < tune.popTime);
-    for (const r of fx.rays) r.t += dt; fx.rays = fx.rays.filter(r => r.t < 0.09);
+    for (const r of fx.rays) r.t += dt; fx.rays = fx.rays.filter(r => r.t < 0.18);
     if (fx.death) fx.death.t += dt;
     if (!G || !tube) return;
     fx.holes = G.holes;
@@ -385,7 +397,7 @@ function makeLook(canvas, tune, TABLES, settings) {
   // ---- The whole play picture ------------------------------------------------------------------------------
   /** o: { time (runs on in menus), craft: false to leave it out } */
   function play(G, R_, al, o) {
-    o = o || {}; const t = fx.t; ctx.setTransform(R, 0, 0, R, 0, 0);
+    o = o || {}; const t = fx.t; if (G.mode === 'dying') al = 1; // everything stands still ctx.setTransform(R, 0, 0, R, 0, 0);
     ctx.drawImage(layer, 0, 0, W, H);
     ctx.save();
     if (fx.shakeT > 0 && !settings.reduced) { const k = tune.shakePx * fx.shakeT / tune.shakeTime; ctx.translate(Math.sin(t * 190) * k, Math.cos(t * 230) * k * 0.7); ctx.drawImage(layer, 0, 0, W, H); }
@@ -398,7 +410,7 @@ function makeLook(canvas, tune, TABLES, settings) {
       ctx.strokeStyle = INK.notch; ctx.lineWidth = Math.max(2.5, U * 0.012); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(m[0] - ux * half, m[1] - uy * half); ctx.lineTo(m[0] + ux * half, m[1] + uy * half); ctx.stroke();
     }
     const near = G.enemies.some(e => !e.landed && e.lane === craft && e.d < tune.chevronAt);
-    for (let i = 0; i < tube.n; i++) if (G.holes[i]) drawHole(i);
+    for (let i = 0; i < tube.n; i++) if (G.holes[i]) drawHole(i, G.holes);
     for (const e of G.enemies) if (e.landed) drawGnaw(e);
     if (near && G.mode === 'play') for (const d of [0.05, 0.13]) { ctx.beginPath(); [[0.14, d + 0.045], [0.5, d], [0.86, d + 0.045]].forEach((p, k) => { const q = across(craft, p[0], p[1]); if (k) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'; ctx.strokeStyle = '#1B0E08'; ctx.lineWidth = U * 0.045 * persp(d) + 3; ctx.stroke(); ctx.strokeStyle = INK.amber; ctx.lineWidth = U * 0.03 * persp(d) + 1; ctx.stroke(); }
     const list = G.enemies.slice().sort((a, b) => b.d - a.d);
@@ -419,7 +431,10 @@ function makeLook(canvas, tune, TABLES, settings) {
     }
     drawRim(G, G.holes);
     if (G.thread) drawThread(G, lanes, pc);
-    for (const r of fx.rays) { const a = [pc.x, pc.y], b = middle(r.to, 0), k = r.t / 0.09; ctx.strokeStyle = alpha(INK.shot, 1 - k * 0.7); ctx.lineWidth = Math.max(3, U * 0.018) * (1 - k * 0.5); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a[0] + (b[0] - a[0]) * k * 0.6, a[1] + (b[1] - a[1]) * k * 0.6); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    for (const r of fx.rays) { // side shots: a steady streak along the rim while they last, sparks at the far end
+      const b = middle(r.to, 0), k = Math.min(1, (0.18 - r.t) / 0.07); ctx.lineCap = 'round';
+      for (const pass of [[alpha(INK.shot, 0.25 * k), U * 0.055], [alpha(INK.shot, k), U * 0.02]]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); ctx.moveTo(pc.x, pc.y); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    }
     ctx.lineCap = 'round';
     for (const s of G.shots) { const d = s.pd + (s.d - s.pd) * al, a = middle(s.lane, Math.max(0, d - 0.03)), b = middle(s.lane, d + 0.035), k = persp(d); for (const pass of [[alpha(INK.shot, 0.25), U * 0.05 * k + 3], [INK.shot, U * 0.021 * k + 1.6]]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } }
     if (o.craft !== false && G.mode !== 'over') drawCraft(G, R_, pc, caught.size);
@@ -443,7 +458,7 @@ function makeLook(canvas, tune, TABLES, settings) {
     rig(); // pips: the spool, behind the craft
     const step = c.L / 9.5; for (let i = 0; i < tune.spoolMax; i++) { const x = (i - (tune.spoolMax - 1) / 2) * step, y = c.D * 0.5 + U * 0.028, full = i < G.spool, out = !full && i < G.spool + laid, r = Math.max(2.4, U * 0.0125) * (full && fx.gainT > 0 && i === G.spool - 1 ? 1.9 : 1); ctx.beginPath(); ctx.moveTo(x, y - r * 1.35); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r * 1.35); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fillStyle = full ? INK.thread : '#1A1E36'; ctx.fill(); ctx.strokeStyle = out ? INK.thread : full ? '#0B2D2A' : fx.dryT > 0 ? INK.amber : '#59608A'; ctx.lineWidth = 1.2; ctx.stroke(); }
     if (safe) { ctx.setLineDash([2, 6]); ctx.lineCap = 'round'; ctx.lineWidth = 2.5; ctx.strokeStyle = INK.craft; ctx.beginPath(); ctx.ellipse(0, 0, c.L * 0.68, c.D * 1.5, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = settings.reduced ? 0.8 : 0.72 + 0.28 * Math.sin(fx.t * TAU * 1.2); }
-    if (fx.flash > 0 && !G.thread) { ctx.save(); ctx.rotate(c.aim); const k = fx.flash / 0.06, h = ctx.createRadialGradient(0, -c.D * 1.1, 0, 0, -c.D * 1.1, c.D * 0.9); h.addColorStop(0, `rgba(255,240,190,${0.85 * k})`); h.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = h; ctx.fillRect(-c.D, -c.D * 2.1, c.D * 2, c.D * 2); ctx.restore(); }
+    if (fx.flash > 0 && !G.thread) { ctx.save(); ctx.rotate(c.aim); const k = Math.min(1, fx.flash / 0.08) * 0.8, h = ctx.createRadialGradient(0, -c.D * 1.1, 0, 0, -c.D * 1.1, c.D * 0.9); h.addColorStop(0, `rgba(255,240,190,${0.85 * k})`); h.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = h; ctx.fillRect(-c.D, -c.D * 2.1, c.D * 2, c.D * 2); ctx.restore(); }
     ctx.translate(0, fx.recoil * c.D * 0.1); ctx.scale(stretch, 1 - Math.abs(lean) * 0.07); shuttle(ctx, c.L, c.D, { aim: c.aim, recoil: fx.recoil, thread: G.spool });
     ctx.restore();
     if (count > 0) { const size = textSize(1.5 + Math.min(8, count) * 0.1), far = U * 0.20 + size * 0.3; let x = c.x + c.out[0] * far, y = c.y + c.out[1] * far; if (x < size || x > W - size) { x = Math.max(size, Math.min(W - size, x)); y -= size * 1.6; } if (y > H - size) { y = H - size * 0.8; x += c.L * 0.5 + size * 1.1; } outlined('\u00d7' + count, x, y, size, INK.thread); }
@@ -468,7 +483,7 @@ function makeLook(canvas, tune, TABLES, settings) {
     const k = (G.modeT + al / 60 - tune.changeHold) / tune.wipeTime; if (k >= 1) return;
     const c = clothStrip(), w = c.width / R, e = k * k * (3 - 2 * k), x = -w + (W + w) * e;
     ctx.save(); ctx.beginPath(); ctx.rect(x + w / 2, 0, W, H); ctx.clip(); ctx.drawImage(old.layer, 0, 0, W, H);
-    const now = tube; tube = old.tube; for (let i = 0; i < tube.n; i++) if (old.holes[i]) drawHole(i); drawRim(G, old.holes); tube = now; ctx.restore();
+    const now = tube; tube = old.tube; for (let i = 0; i < tube.n; i++) if (old.holes[i]) drawHole(i, old.holes); drawRim(G, old.holes); tube = now; ctx.restore();
     const s = ctx.createLinearGradient(x + w - 20, 0, x + w + 46, 0); s.addColorStop(0, 'rgba(0,0,0,0.6)'); s.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = s; ctx.fillRect(x + w - 20, 0, 70, H);
     ctx.drawImage(c, x, 0, w, H);
   }
@@ -476,10 +491,10 @@ function makeLook(canvas, tune, TABLES, settings) {
   /** Fit the window. Gives true when the size changed. */
   function fit(w, h, ratio, G) {
     W = w; H = h; R = Math.min(2, ratio || 1); canvas.width = Math.round(W * R); canvas.height = Math.round(H * R); canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
-    U = Math.min(tune.unit * W, tune.unit * H); cx = W / 2; cy = (W < H ? tune.centreYTall : tune.centreY) * H; old = null; cloth = null; fx.scraps = []; fx.pops = [];
+    U = Math.min(tune.unit * W, tune.unit * H); cx = W / 2; cy = (W < H ? tune.centreYTall : tune.centreY) * H; old = null; cloth = null; plan(); fx.scraps = []; fx.pops = [];
     if (G) { const pos = fx.pos; setTube(G); fx.pos = pos; if (G.switched || G.mode !== 'change') clothStrip(); }
   }
-  return { ctx, INK, fit, setTube, step, onEvent, play, text, textSize, plate, outlined, figure, shuttle, spark, craftPlace, middle, edge, mix, alpha, mk, ease,
+  return { ctx, INK, fit, warm: () => { clothStrip(); }, setTube, step, onEvent, play, text, textSize, plate, outlined, figure, shuttle, spark, craftPlace, middle, edge, mix, alpha, mk, ease,
     get W() { return W; }, get H() { return H; }, get U() { return U; }, get R() { return R; }, get cx() { return cx; }, get cy() { return cy; }, get fx() { return fx; }, kinds: Object.keys(figures) };
 }
 root.makeLook = makeLook;

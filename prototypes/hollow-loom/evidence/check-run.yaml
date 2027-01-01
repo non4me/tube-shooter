@@ -1,0 +1,144 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/145.0.7632.6"
+time: "2027-01-01 12:50:45"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/level-8.jpg"
+    item: "Look: a tube of taut indigo silk in a dark room, lit from the player's side by one warm lamp; insects cut like dark paper with one glowing colour each; never a bare neon wireframe on black. *(guessed)*"
+  - id: L2
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Shapes: the craft is a smooth pointed weaver's shuttle; enemies are winged, legged or plated; enemy shots are hard four-point sparks. No two share an outline. *(guessed)*"
+  - id: L3
+    result: pass
+    evidence: "evidence/level-8.jpg"
+    item: "Values: craft, thread and enemy shots are brightest, enemies next, and the tube stays dark and low in contrast. *(guessed)*"
+  - id: L4
+    result: pass
+    evidence: "evidence/level-8.jpg"
+    item: "Palette: ivory craft, teal thread, one colour for each enemy, pink-and-white enemy shots, black frayed holes with an amber edge, on indigo night. *(guessed)*"
+  - id: L5
+    result: pass
+    evidence: "evidence/level-10.jpg"
+    item: "Signature: every lane a net falls down keeps a woven pattern on its wall, so a well-played tube ends the level as patterned cloth. *(guessed)*"
+  - id: L6
+    result: pass
+    evidence: "evidence/level-3-river.jpg"
+    item: "References: the tube-shooter genre (a craft on the near rim, lanes in perspective); Qix (stretching a line is the risk). Every figure drawn, no emoji, no plain circles. *(guessed)*"
+  - id: L7
+    result: pass
+    evidence: "evidence/level-3-river.jpg"
+    item: "View: 2D canvas drawn in true perspective · Camera: fixed, looking down the tube, the whole rim always on screen."
+  - id: F1
+    result: pass
+    evidence: "rules.js:197"
+    item: "The craft moves lane by lane and at once, by mouse, keyboard or one thumb, and its gun fires down its lane (numbers 3, 4)"
+  - id: F2
+    result: pass
+    evidence: "evidence/net-falling.jpg"
+    item: "The net: pin, stretch, drop, the ×n catch, thread earned by gun kills, cut by whatever reaches it, mends holes (numbers 5)"
+  - id: F3
+    result: pass
+    evidence: "rules.js:305"
+    item: "4 enemy kinds, each attacking differently: miller, lacewing, silverfish, weevil (numbers 6)"
+  - id: F4
+    result: pass
+    evidence: "rules.js:68"
+    item: "Ten levels on ten tube shapes, then an endless rule that keeps getting harder (numbers 2, 8)"
+  - id: F5
+    result: pass
+    evidence: "rules.js:129"
+    item: "Three lives, extra lives at scores, score pops, and a best score kept between visits (numbers 7)"
+  - id: F6
+    result: pass
+    evidence: "evidence/level-change.jpg"
+    item: "Title, play, level change by a sideways cloth wipe, pause and game over, with restart on one key (numbers 9)"
+  - id: F7
+    result: not_run
+    mark: not assessed
+    why: "every event of numbers 10 has a sound line and a run rendered audible sound, but nobody has listened; mute and FLASHING work"
+    evidence: "sound.js:16"
+    item: "Synthesised sound for every event, mute, and a reduced-flash setting (numbers 9, 10)"
+  - id: M1
+    result: pass
+    evidence: "evidence/title.jpg"
+    item: "The title shows the craft on a slowly lit hexagon tube with the controls in three short lines; one click or key starts."
+  - id: M2
+    result: pass
+    evidence: "config.js:131"
+    item: "*(guessed)* A single moth climbs two lanes away and the prompt says how to move, then how to fire."
+  - id: M3
+    result: pass
+    evidence: "evidence/level-1-group-3.jpg"
+    item: "*(guessed)* The third group is three moths side by side, the first climbing at the craft, and the prompt says how to net and which way to sweep."
+  - id: M4
+    result: pass
+    evidence: "evidence/net-falling.jpg"
+    item: "*(guessed)* The player pins, sweeps across three lanes and lets go: the net falls, three moths burst, \"×3\" pops, and the lanes keep their pattern."
+  - id: M5
+    result: not_run
+    mark: not assessed
+    why: "an empty item: only the brief's own \"(guessed)\" mark"
+    item: "*(guessed)*"
+  - id: C1
+    result: pass
+    evidence: "config.js:131"
+    item: "Level 1 is gentle, and only an ignored moth can hurt; level 2 brings the first slow shots."
+  - id: C2
+    result: not_run
+    mark: not assessed
+    why: "level 3 brings silverfish and spits together as written; how hard it feels needs a person"
+    evidence: "config.js:133"
+    item: "*(guessed)* The first real trouble is level 3, one to two minutes in: shots come up the lanes while dodging silverfish pull the aim away."
+  - id: C3
+    result: not_run
+    mark: not assessed
+    why: "weevils with 8 hits come at level 4; whether the net feels like the answer needs a person"
+    evidence: "config.js:134"
+    item: "*(guessed)* Level 4 adds armoured weevils that soak up the gun and make the net the quick answer."
+  - id: C4
+    result: pass
+    evidence: "rules.js:148"
+    item: "*(guessed)* A hit costs one of three lives and the level goes on from there; the last life ends the run."
+  - id: C5
+    result: not_run
+    mark: not assessed
+    why: "speed, groups and spits grow after level 10; run length needs people"
+    evidence: "rules.js:68"
+    item: "*(guessed)* A first run lasts 2 to 4 minutes and a practised one 10 to 15, because speed, group size and shots keep growing after level 10."
+measures:
+  - id: step-time
+    value: 1.300
+    unit: ms
+    by: browser
+    detail: "mean 0.095 ms, slowest 1.300 ms, 559 steps"
