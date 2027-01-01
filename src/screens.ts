@@ -22,7 +22,7 @@ export function act(id: string): void {
   if (id === 'again' && app.sceneT >= tune.overLock) startRun();
 }
 export function pause(): void { app.scene = 'pause'; app.sceneT = 0; holdNet(); }
-export function keepBest(): void { app.newBest = app.G.score > kept.best; if (app.newBest) { kept.best = app.G.score; save(); } }
+export function keepBest(): void { app.wasBest = kept.best; app.newBest = app.G.score > kept.best; if (app.newBest) { kept.best = app.G.score; save(); } }
 export function startRun(): void {
   app.G = rules.create(newSeed()); look.fx.scraps.length = look.fx.pops.length = 0; look.setTube(app.G);
   app.scene = 'play'; app.sceneT = 0; app.freeze = 0; app.resumeT = 0; app.gnawT = 0; freshRun();
@@ -171,15 +171,34 @@ function drawPause() {
   button('resume', 'RESUME', x, y, { big: true, w: s * 15 }); button('restart', 'RESTART', x, y += bh + gap, { w: s * 15 }); twoButtons(y += bh + gap);
   if (keys) text('P: resume    R: restart', x, y + bh / 2 + s * 1.5, s, INK.dim, 'center', 500);
 }
+/** How a run ended, and what would have helped: by the cause, or by the kind that reached the rim. */
+const ENDS: Record<string, [string, string]> = {
+  shot: ['A lacewing\u2019s shot hit you', 'Your gun cannot stop a shot: step aside, or drop a net over it.'],
+  rim: ['Half the rim was eaten', 'Drop a net across the holes: it mends them.'],
+  M: ['A miller reached you at the rim', 'Clear your own lane first, or step out of it.'],
+  L: ['A lacewing reached you at the rim', 'Shoot it while it hovers and lights up.'],
+  S: ['A silverfish reached you at the rim', 'It dodges: shoot, follow it, shoot again. Or net it.'],
+  W: ['A weevil reached you at the rim', 'It takes 8 hits but only one net.'],
+  E: ['An earwig reached you at the rim', 'It runs at any thread left out: drop yours sooner.'],
+  C: ['A cocoon fell on you', 'Hit it 3 times as it hangs, or leave the marked lanes.'],
+};
+/** Lines no wider than w. */
+function wrap(t: string, w: number, s: number, weight: number): string[] { const out = ['']; for (const word of t.split(' ')) { const k = out.length - 1, more = out[k] ? out[k] + ' ' + word : word; if (out[k] && look.textWidth(more, s, weight) > w) out.push(word); else out[k] = more; } return out; }
 function drawOver() {
-  const G = app.G;
-  look.play(G, rules, 1, {}); veil(0.42); const x = look.W / 2, s = size(1), y = look.H * 0.48, w = Math.min(look.W - 24, s * 30); look.plate(x, y, w, s * 20.5, 0.84);
-  text('GAME OVER', x, y - s * 7.7, size(2.2), INK.craft, 'center', 800, 3);
-  text('SCORE', x, y - s * 5.2, s, INK.dim, 'center', 700, 1); text(String(G.score), x, y - s * 3.2, size(2.5), INK.text, 'center', 800);
-  if (app.newBest) text('NEW BEST', x, y - s * 0.9, size(1.25), INK.thread, 'center', 800, 2); else text(`BEST ${kept.best}`, x, y - s * 0.9, size(1.1), INK.dim, 'center', 700, 1);
-  text(`LEVEL ${G.level}`, x - w * 0.24, y + s * 1.4, size(1.15), INK.text, 'center', 700); text(`BIGGEST NET \u00d7${G.biggest}`, x + w * 0.19, y + s * 1.4, size(1.15), INK.text, 'center', 700);
-  button('again', 'PLAY AGAIN', x, y + s * (app.mode === 'touch' ? 6 : 4.8), { big: true, w: s * 15 });
-  if (app.mode === 'mouse') text('PRESS R TO PLAY AGAIN', x, y + s * 8.4, s, INK.dim, 'center', 600, 0.5);
+  const G = app.G, W = look.W, H = look.H, s = size(1), P = look.pad, end = ENDS[G.cause === 'HIT BY A SHOT' ? 'shot' : G.cause === 'THE RIM GAVE WAY' ? 'rim' : G.killer] || ENDS.M;
+  const press = app.device === 'touch' ? 'tap, sweep, lift' : app.device === 'keys' ? 'hold X, sweep, let go' : 'hold right, sweep, let go';
+  const tip = G.biggest ? end[1] : `Try a net next time: ${press}. Three in one pay nine times one.`;
+  const short = H < s * 29, keys = app.mode === 'mouse', bh = Math.max(buttonH(), size(1.15) * 2.2), w = Math.min(W - P.left - P.right - 24, s * (short ? 52 : 32)), cw = short ? w / 2 : w, inner = cw - s * 2.4;
+  const far = kept.best - G.score, best = app.newBest ? app.wasBest ? `NEW BEST, +${G.score - app.wasBest}` : 'NEW BEST' : far ? `${far} SHORT OF YOUR BEST, ${kept.best}` : `LEVEL WITH YOUR BEST, ${kept.best}`;
+  type Row = [string, number, string, number, number]; // words, size, ink, weight, height of the line in text sizes
+  const head: Row[] = [['GAME OVER', 2.2, INK.craft, 800, 3.3], ['SCORE', 1, INK.dim, 700, 1.5], [String(G.score), 2.5, INK.text, 800, 2.9], ...wrap(best, inner, size(app.newBest ? 1.25 : 1), 800).map((t): Row => [t, app.newBest ? 1.25 : 1, app.newBest ? INK.thread : INK.craft, 800, 1.5])];
+  const story: Row[] = [[`LEVEL ${G.level}   \u00b7   ${G.biggest ? 'BIGGEST NET \u00d7' + G.biggest : 'NO NET'}`, 1.15, INK.text, 700, 2.6], ...wrap(end[0], inner, size(1.15), 800).map((t): Row => [t, 1.15, INK.amber, 800, 1.6]), ...wrap(tip, inner, s, 500).map((t): Row => [t, 1, INK.text, 500, 1.45])];
+  const tall = (r: Row[]) => r.reduce((n, q) => n + q[4] * s, 0), foot = s * 1.1 + bh + (keys ? s * 2.1 : s * 0.6), body = short ? Math.max(tall(head), tall(story)) : tall(head) + tall(story), h = s * 1.2 + body + foot;
+  look.play(G, rules, 1, {}); veil(0.42); const x = (P.left + W - P.right) / 2, top = (H - h) / 2; look.plate(x, H / 2, w, h, 0.88);
+  const rows = (list: Row[], cx: number, y: number) => { for (const [t, k, ink, weight, high] of list) { text(t, cx, y + high * s / 2, size(k), ink, 'center', weight, k > 2 && weight === 800 && ink === INK.craft ? 3 : 0); y += high * s; } return y; };
+  if (short) { rows(head, x - w / 4, top + s * 0.8); rows(story, x + w / 4, top + s * 0.8 + Math.max(0, tall(head) - tall(story)) / 2); } else rows(story, x, rows(head, x, top + s * 0.9));
+  const y = top + s * 1.9 + body + bh / 2; button('again', 'PLAY AGAIN', x, y, { big: true, w: s * 15 });
+  if (keys) text('PRESS R TO PLAY AGAIN', x, y + bh / 2 + s * 1.2, s, INK.dim, 'center', 600, 0.5);
 }
 function drawFigures() {
   ctx.setTransform(look.R, 0, 0, look.R, 0, 0); ctx.fillStyle = '#14183A'; ctx.fillRect(0, 0, look.W, look.H); const all = [...look.kinds, 'craft', 'spit'] as const, w = look.W / all.length, y = look.H * 0.4, k = Math.min(w * 0.78, look.H * 0.4);

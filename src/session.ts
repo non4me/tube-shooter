@@ -40,6 +40,8 @@ export const app = {
   /** Seconds of steps, the only clock the input uses. */
   now: 0,
   freeze: 0, resumeT: 0, gnawT: 0, newBest: false,
+  /** The best score before this run beat it. */
+  wasBest: 0,
   /** The rules' events, for a check. */
   events: [] as GameEvent[],
   /** Prompts finished stay away until the page is reloaded. */
