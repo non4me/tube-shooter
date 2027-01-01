@@ -30,7 +30,7 @@
 ## First minute
 The title shows the craft on a slowly lit hexagon tube with the controls in three short lines; one click or key starts. *(guessed)*
 A single moth climbs two lanes away and the prompt says how to move, then how to fire. *(guessed)*
-The third group is three moths side by side climbing at the craft, and the prompt says how to net. *(guessed)*
+The third group is three moths side by side, the first climbing at the craft, and the prompt says how to net and which way to sweep. *(guessed)*
 The player pins, sweeps across three lanes and lets go: the net falls, three moths burst, "×3" pops, and the lanes keep their pattern. *(guessed)*
 
 ## Challenge
@@ -57,12 +57,12 @@ First build: a complete small game.
 - [ ] 4 enemy kinds, each attacking differently: miller, lacewing, silverfish, weevil (numbers 6)
 - [ ] Ten levels on ten tube shapes, then an endless rule that keeps getting harder (numbers 2, 8)
 - [ ] Three lives, extra lives at scores, score pops, and a best score kept between visits (numbers 7)
-- [ ] Title, play, level change, pause and game over, with restart on one key (numbers 9)
+- [ ] Title, play, level change by a sideways cloth wipe, pause and game over, with restart on one key (numbers 9)
 - [ ] Synthesised sound for every event, mute, and a reduced-flash setting (numbers 9, 10)
 
 ## Features, later stage
 - [ ] Earwig: waits deep in the tube and sprints to cut a thread left out too long (numbers 6)
-- [ ] Cocoon: hangs in the tube and hatches three millers unless dealt with in time (numbers 6)
+- [ ] Cocoon: hangs in the tube and, unless dealt with in time, falls to the rim and eats three lanes (numbers 6)
 - [ ] Triple Reed: a net of 5 or more makes the gun fire three lanes wide for a while (numbers 5)
 - [ ] Music: a quiet loom beat that gains layers with the level (numbers 10)
 - [ ] Swaying tubes from level 11 (numbers 8)

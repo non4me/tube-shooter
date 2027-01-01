@@ -1,3 +1,5 @@
+**Applied:** all 10 changes, to `numbers.md` and `game-brief.md`. Changed otherwise: in 8 a steep lane keeps the way only for the key that made the craft's last move, not the last key pressed, because a second press of a refused key would still drive the wrong way.
+
 # Hollow Loom: independent design review 1
 
 Read: `game-brief.md`, `numbers.md`. Neither was changed. Pixel figures are for a 1280×720 window (U = 277 px). Hardest first.
