@@ -36,6 +36,12 @@ billed on the subscription. A stage that hits its cap stops and is re-planned, n
 - The coordinator checks each report at first hand: runs the tests, opens the game, looks at screenshots.
 - Not provable by machine: whether it is FUN. Reports say so; the owner's play is the only evidence of that.
 
+## The owner's answers (TG 9847, 2027-01-01)
+- Published openly at arcade.troyanenko.com (no password). Published early, after stage 4, and after every stage from then on.
+- Played in browsers of computers AND mobile devices: «желательно что бы был детктор и управление переключалось на удобный
+  режим в зависимости от того на каком устройстве игра запущена мобильном или компьюетере». So: the device is detected at the
+  start, the layout and controls switch to the mode that suits it, and a device with both follows the input in use.
+
 ## State
 - [x] 0 Study and plan
 - [x] 1 Foundation
