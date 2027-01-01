@@ -11,9 +11,9 @@ type Stroke = [string, number];
 interface Place { x: number; y: number; a: number; aim: number; out: Point; L: number; D: number; rim: Point }
 interface Scrap { x: number; y: number; vx: number; vy: number; a: number; va: number; r: number; t: number; life: number; color: string; shape: Point[] }
 interface Pop { x: number; y: number; s: string; size: number; color: string; t: number }
-interface Death { c: Place; t: number; cause: Cause }
+interface Death { c: Place; t: number; cause: Cause; by: KindId | '' }
 interface Effects {
-  scraps: Scrap[]; pops: Pop[]; rays: { to: number; t: number }[]; nets: never[]; holes: boolean[]; lean: number;
+  scraps: Scrap[]; pops: Pop[]; rays: { to: number; t: number }[]; lands: { lane: number; t: number }[]; by: KindId | ''; nets: never[]; holes: boolean[]; lean: number;
   shakeT: number; flash: number; pos: number; recoil: number; tautT: number; dryT: number; pinT: number;
   death: Death | null; t: number; kickT: number; gainT: number; lifeT: number; reedT: number;
 }
@@ -26,7 +26,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
   let W = 0, H = 0, R = 1, U = 1, cx = 0, cy = 0, tube: Tube = null!, touch = false, pad: Pad = { top: 0, right: 0, bottom: 0, left: 0 }; // no tube until setTube
   const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
   let layer: HTMLCanvasElement = null!, lg: Brush = null!, room: HTMLCanvasElement | null = null, sway: Point = [0, 0], old: Old | null = null, baked: number[] = [], cloth: { c: HTMLCanvasElement; W: number; H: number } | null = null;
-  let fx: Effects = { scraps: [], pops: [], rays: [], nets: [], holes: [], lean: 0, shakeT: 0, flash: 0, pos: 0, recoil: 0, tautT: 0, dryT: 0, pinT: 0, death: null, t: 0, kickT: 0, gainT: 0, lifeT: 0, reedT: 0 };
+  let fx: Effects = { scraps: [], pops: [], rays: [], lands: [], by: '', nets: [], holes: [], lean: 0, shakeT: 0, flash: 0, pos: 0, recoil: 0, tautT: 0, dryT: 0, pinT: 0, death: null, t: 0, kickT: 0, gainT: 0, lifeT: 0, reedT: 0 };
 
   // ---- Projection (numbers 2) --------------------------------------------------------------
   /** The tube's own box in shape units: the rim and the far end. */
@@ -365,16 +365,20 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     else if (e.type === 'sideshot') { fx.recoil = 1; for (const to of e.to) { const r = fx.rays.find(q => q.to === to); if (r) r.t = 0; else fx.rays.push({ to, t: 0 }); } }
     else if (e.type === 'drop') {
       if (e.n >= tune.bigCatch && !settings.reduced) fx.shakeT = tune.shakeTime;
-      if (e.n) { const mid = e.lanes[Math.floor((e.lanes.length - 1) / 2)], p = e.lanes.length % 2 ? middle(mid, 0.16) : ((): Point => { const a = middle(mid, 0.16), b = middle(e.lanes[Math.floor(e.lanes.length / 2)], 0.16); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; })(); const big = textSize(1.5 + Math.min(8, e.n) * 0.16); pop(p[0], p[1], '\u00d7' + e.n, big, INK.thread); pop(p[0], p[1] + big * 0.95, String(e.sum), textSize(1.25), INK.text); }
+      if (e.n) { const mid = e.lanes[Math.floor((e.lanes.length - 1) / 2)], p = e.lanes.length % 2 ? middle(mid, 0.16) : ((): Point => { const a = middle(mid, 0.16), b = middle(e.lanes[Math.floor(e.lanes.length / 2)], 0.16); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; })(); const big = textSize(1.3 + Math.min(8, e.n) * 0.2); if (e.n > 1) pop(p[0], p[1], '\u00d7' + e.n, big, INK.thread); pop(p[0], e.n > 1 ? p[1] + big * 0.95 : p[1], String(e.sum), textSize(e.n > 1 ? 1.25 : 1.1), e.n > 1 ? INK.text : INK.thread); } // one alone is no catch to cheer
     } else if (e.type === 'pin') fx.pinT = 0.15;
     else if (e.type === 'taut') fx.tautT = 0.2;
     else if (e.type === 'dry') fx.dryT = 0.3;
     else if (e.type === 'cut') for (const l of e.lanes) { const p = middle(l, 0); tear(p[0], p[1], U * 0.14, INK.thread, Math.max(2, scraps() >> 1), 0.8); }
-    else if (e.type === 'reed') { const v = vanish(); pop(v[0], Math.max(pad.top + textSize(6), v[1]), 'TRIPLE REED', textSize(1.4), INK.shot); fx.reedT = 0.25; }
+    else if (e.type === 'reed') { const v = vanish(); const s = textSize(1.4), top = pad.top + textSize(6); let y = Math.max(top, v[1]);
+      const near = fx.pops.filter(p => p.t === 0).map(p => p.y); if (near.some(q => Math.abs(q - y) < s * 2)) { const hi = Math.min(...near) - s * 2.4, lo = Math.max(...near) + s * 2; y = hi > top && v[1] < (hi + lo) / 2 ? hi : lo; } // clear of the catch's own figures
+      pop(v[0], y, 'TRIPLE REED', s, INK.shot); fx.reedT = 0.25; }
+    else if (e.type === 'reach') fx.by = e.kind;
+    else if (e.type === 'land') { const p = middle(e.lane, 0); fx.lands.push({ lane: e.lane, t: 0 }); tear(p[0], p[1], U * 0.15, INK.amber, scraps() >> 1, 1.2); }
     else if (e.type === 'eat') { const p = middle(e.lane, 0.02); tear(p[0], p[1], U * 0.3, TABLES.kinds.C.color, scraps(), 1.1); }
     else if (e.type === 'hole') { const p = middle(e.lane, 0.03); tear(p[0], p[1], U * 0.17, '#5B659B', scraps()); }
     else if (e.type === 'mend') for (const l of e.lanes) { const p = middle(l, 0.03); pop(p[0], p[1], 'MENDED', textSize(1), INK.thread); }
-    else if (e.type === 'death') { const c = craftPlace(); fx.death = { c, t: 0, cause: e.cause }; tear(c.x, c.y, U * 0.24, INK.craft, scraps(), 1.1); if (!settings.reduced) fx.shakeT = tune.shakeTime; }
+    else if (e.type === 'death') { const c = craftPlace(); fx.death = { c, t: 0, cause: e.cause, by: e.cause === 'REACHED AT THE RIM' ? fx.by : '' }; tear(c.x, c.y, U * 0.24, INK.craft, scraps(), 1.1); if (!settings.reduced) fx.shakeT = tune.shakeTime; }
     else if (e.type === 'back' || e.type === 'over') { fx.death = null; fx.pos = G.craft.lane; }
     else if (e.type === 'extra') { const c = craftPlace(); pop(c.x - c.out[0] * U * 0.2, c.y - c.out[1] * U * 0.2, 'EXTRA LIFE', textSize(1.3), INK.craft); fx.lifeT = 0.7; }
   }
@@ -387,6 +391,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     for (const s of fx.scraps) s.t += dt; fx.scraps = fx.scraps.filter(s => s.t < s.life);
     for (const p of fx.pops) p.t += dt; fx.pops = fx.pops.filter(p => p.t < tune.popTime);
     for (const r of fx.rays) r.t += dt; fx.rays = fx.rays.filter(r => r.t < 0.18);
+    for (const l of fx.lands) l.t += dt; fx.lands = fx.lands.filter(l => l.t < 0.35);
     if (fx.death) fx.death.t += dt;
     if (!G || !tube) return;
     fx.holes = G.holes;
@@ -395,7 +400,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
       const want = Math.min(3, G.weave[i] - G.nets.reduce((s, n) => s + (n.lanes.includes(i) ? 1 : 0), 0)); if (want !== baked[i] && want >= 0) { baked[i] = want; still(() => silk(lg, i, want)); }
     }
   }
-  function setTube(G: State) { tube = G.tube; frameTube(); swayAge = 0; fx.pos = G.craft.lane; fx.lean = 0; fx.holes = G.holes; fx.rays = []; fx.death = null; baked = []; sway = [0, 0]; bakeAll(G.weave, G.level >= tune.swayFrom); }
+  function setTube(G: State) { tube = G.tube; frameTube(); swayAge = 0; fx.pos = G.craft.lane; fx.lean = 0; fx.holes = G.holes; fx.rays = []; fx.lands = []; fx.death = null; baked = []; sway = [0, 0]; bakeAll(G.weave, G.level >= tune.swayFrom); }
 
   // ---- The whole play picture ------------------------------------------------------------------------------
   /** o: { craft: false to leave it out, prompt: a function that draws the prompt } */
@@ -441,6 +446,11 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     }
     drawRim(G.holes);
     if (G.thread) drawThread(G, lanes, pc);
+    for (const l of fx.lands) { // an enemy has just landed: the jaws close on its lane
+      const k = ease(Math.min(1, l.t / 0.2)), w = 0.5 * (1 - (settings.reduced ? 1 : k)); ctx.globalAlpha = Math.min(1, (0.35 - l.t) / 0.12); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+      for (const pass of [['#1B0E08', U * 0.035 + 3], [INK.amber, U * 0.022 + 1]] as Stroke[]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); for (const s of [0, 1]) { const u = s ? 1 + w : -w; [[u, 0.16], [s ? u + 0.12 : u - 0.12, 0.02], [u, -0.05]].forEach((p, j) => { const q = across(l.lane, p[0], p[1]); if (j) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); } ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
     for (const r of fx.rays) { // side shots: a steady streak along the rim while they last, sparks at the far end
       const b = middle(r.to, 0), k = Math.min(1, (0.18 - r.t) / 0.07); ctx.lineCap = 'round';
       for (const pass of [[alpha(INK.shot, 0.25 * k), U * 0.055], [alpha(INK.shot, k), U * 0.02]] as Stroke[]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); ctx.moveTo(pc.x, pc.y); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
@@ -461,6 +471,11 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     const safe = G.safeT > 0, laid = R_.laid(G), rig = () => { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); };
     if (fx.death) { // broken in two, the cause beside it
       const k = fx.death.t; c = fx.death.c!;
+      ctx.fillStyle = `rgba(5,6,16,${0.5 * Math.min(1, k / 0.12) * Math.min(1, Math.max(0, (tune.deathTime - k) / 0.15))})`; ctx.fillRect(-8, -8, W + 16, H + 16); // all else steps back while it is told
+      const r = U * (settings.reduced ? 0.3 : 0.14 + 0.24 * ease(Math.min(1, k / 0.3))); ctx.strokeStyle = alpha(INK.amber, Math.max(0, 1 - k / 0.7)); ctx.lineWidth = Math.max(3, U * 0.018); ctx.beginPath(); for (let i = 0; i < 12; i++) { const a = TAU * i / 12; ctx.moveTo(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r); ctx.lineTo(c.x + Math.cos(a) * r * 1.3, c.y + Math.sin(a) * r * 1.3); } ctx.stroke();
+      const hx = c.rim[0] + c.out[0] * U * 0.03, hy = c.rim[1] + c.out[1] * U * 0.03; // who or what did it, where it happened
+      if (fx.death.by) figure(ctx, fx.death.by, hx, hy, Math.max(30, U * 0.27), Math.atan2(c.out[1], c.out[0]) + Math.PI / 2, 0, { lit: fx.death.by === 'L' || fx.death.by === 'E', hp: TABLES.kinds[fx.death.by].hits });
+      else if (fx.death.cause === 'HIT BY A SHOT') spark(ctx, hx, hy, Math.max(14, U * 0.11), 0);
       for (const s of [-1, 1]) { rig(); ctx.globalAlpha = Math.max(0, 1 - k / 0.85); ctx.translate(s * (4 + 70 * k), 46 * k * k * (s > 0 ? 1 : 0.5) + 10 * k); ctx.rotate(s * k * 2.1); ctx.beginPath(); ctx.moveTo(0, -c.D); ctx.lineTo(s * 4, -c.D * 0.3); ctx.lineTo(-s * 4, c.D * 0.2); ctx.lineTo(0, c.D); ctx.lineTo(s * c.L, c.D); ctx.lineTo(s * c.L, -c.D); ctx.closePath(); ctx.clip(); shuttle(ctx, c.L, c.D, { nozzle: false }); ctx.restore(); }
       const size = textSize(1.15), w = fx.death.cause.length * size * 0.66 + 26, x = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, c.x - c.out[0] * (U * 0.3 + (Math.abs(c.out[0]) > 0.6 ? w / 3 : 0)))), y = c.y - c.out[1] * U * 0.3;
       plate(x, y, w, size * 2.1); text(fx.death.cause, x, y, size, INK.text, 'center', 800); return;

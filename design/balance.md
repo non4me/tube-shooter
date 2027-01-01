@@ -40,11 +40,11 @@ number of the game was changed; what they can and cannot tell is at the end of t
 - **Mixed against gun for a strong player (2.90).** One gun serves one lane, so a faster hand soon gains nothing more; the net scales with
   skill. Every change that closed the gap further (depth 0.5: 2.25) also took the gain from judging away at average skill (1.17 over net
   always then). 2.9 was 6.35.
-- **Saw left and right.** He covers six lanes with held fire, which is about what a beginner does; what stops him for good stops the beginner too. He now ends
-  on level 4 in the middle case (was 7), and a third of his lives go to the rim.
+- **Saw left and right.** It covers six lanes with held fire, which is about what a beginner does; what stops him for good stops the beginner too. It now ends
+  on level 4 in the middle case (was 7), and half of its lives go to the rim.
 - **A noticeable share of deaths for each kind.** Miller, lacewing and silverfish take 25 to 35% each for the average mixed player; weevil,
   cocoon and earwig 4 to 5% each (earwig was under 1%). These three come rarely; for each one that comes the cocoon is the
-  deadliest. The earwig's own job is the thread: it does 11 to 65% of all cuts of those who net. The weevil is the gun player's enemy (20 to 29%).
+  deadliest. The earwig's own job is the thread: it does 11 to 65% of all cuts suffered by average and strong players. The weevil is the gun player's enemy (20 to 29%).
 - **No wall, no rest.** Level 10 is still the hardest step for the gun alone (25% of average ones pass), and level 11, a Hive with few lanes to run, a short
   breath after it. Levels 1 to 5 cost an average player nothing (under 3 minutes): raising them hits the beginner first, who loses a life a level there.
 ## AFTER

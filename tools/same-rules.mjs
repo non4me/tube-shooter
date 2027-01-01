@@ -1,5 +1,5 @@
 // Proof that levels 1 to 5 play as they did at an earlier commit: node tools/same-rules.mjs [seeds] [steps] [commit]
-// Old: that commit's src/game and data, taken out of git (default 111d137, the last before earwig, cocoon,
+// Old: that commit's src/game and data, taken out of git (default 854815d, the balance of stage 7; before it 111d137,
 // Triple Reed and sway; it was proved equal to the one-shot). New: the working copy. Both get the same seed and the same
 // scripted input; after EVERY step the whole state and the step's events are compared value by value (Object.is, so -0
 // and NaN count) until a run leaves level 5. What the state has gained since must be listed in GAINED.
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const SEEDS = Number(process.argv[2]) || 40, STEPS = Number(process.argv[3]) || 7200, BASE = process.argv[4] || '111d137', LAST = 5;
+const SEEDS = Number(process.argv[2]) || 40, STEPS = Number(process.argv[3]) || 7200, BASE = process.argv[4] || '854815d', LAST = 5;
 /** State that is new since the base. A function: what it must be on levels 1 to 5; null: told, not compared. */
 const GAINED = { reedT: v => v === 0, killer: null };
 

@@ -136,7 +136,7 @@ Times marked * are divided by `f`; climb speeds are multiplied by `f`. Sidesteps
 - **A life lost:** a step that loses a life runs no further rules, so one step never takes two. A thread that is out is lost with all its lengths. If holes are at that number or more, all are mended at no extra cost: the rim has collapsed. Everything stops for 0.9 s while the craft breaks up and the cause is shown beside it: `HIT BY A SHOT`, `REACHED AT THE RIM` or `THE RIM GAVE WAY`. All spits vanish; enemies stay. Then the craft is back in its lane and safe for 2.0 s (slow pulse and a dotted ring): spits pass it, an enemy reaching its lane bursts for no points and no thread, a thread is not cut in the craft's lane, and a rim collapse still counts. After the 0.9 s: game over at 0 lives, else the level end is checked.
 - Score: points above; gun kills × 2 (`gunScore`); net catches × min(n, 8) each. So a net of one pays half a shot, a net of two the same as shots, and from three on it pays more. Example: three Millers in one net = 3 × 50 × 3 = 450; shot one by one = 300 and 3 thread.
 - **Whole cloth:** a level ending with no hole, and in which the rim never collapsed, pays 500 + 100 × level.
-- Pops: the value rises where it was earned for 0.7 s; a net shows one "×n" and its sum in the middle of its lanes.
+- Pops: the value rises where it was earned for 0.7 s; a net of two or more shows one "×n" and its sum in the middle of its lanes.
 
 ## 8. Levels
 A **group** is a token of letters: they start in neighbouring lanes, in order, rising index, one each 0.2 s. Its first lane is random, among those where the group fits (closed tubes wrap) and at least 3 lanes from the last group's first lane. The first group comes 1.0 s into the level. The next comes `gap` seconds after the last one began, or 0.5 s after the tube is empty (no enemy alive or arriving), whichever is first. While 16 or more enemies are alive or arriving, the next group waits.
@@ -182,6 +182,9 @@ Drawn from back to front: room #0B0E1F with a soft warm glow on the player's sid
 - **Danger on the rim has shapes:** a hole is a black gap with frayed ends and an amber edge #FFB347 (on River, where V is far off, its tears and the landed enemy's wedge are 0.4 as deep, or they would run far down the lanes); a landed enemy has a filling wedge under it; an enemy at d < 0.2 in the craft's lane puts two chevrons on that lane; 2 holes or fewer before collapse, the whole rim is drawn dashed and trembles.
 - A lacewing lighting up is drawn 1.3 times its size.
 - Kinds differ in movement too: millers flutter, lacewings hover still, silverfish wriggle, weevils plod in steps.
+- **A life lost** names its cause by sight: everything else dims by half (once, no flash), twelve short amber rays open from the spot, and what did it (the insect, or the spit) stays drawn there for the 0.9 s between the craft's two halves.
+- **An enemy landing:** two amber jaws close on its lane in 0.2 s and are gone by 0.35 s, with a few amber scraps.
+- **Catches:** one alone shows only its sum; from two up `×n`, growing with n, over the sum; TRIPLE REED keeps clear of both.
 - Bursts: 10 torn-cloth scraps in the enemy's colour, 0.4 s. A catch of 3 or more: 0.05 s freeze, and a shake of 6 px for 0.15 s.
 - **Full flashing** still never lights the whole screen and never blinks faster than 3 times a second. **Reduced** (the first-visit default when the system asks for reduced motion): no shake, no freeze, no trembling, no pulsing; lighting-up is a steady change of shape; scraps halved. Every warning above still shows.
 

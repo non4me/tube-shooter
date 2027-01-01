@@ -1,5 +1,5 @@
 // The input and screens' half of the proof (the rules' half is same-rules.mjs): node tools/same-page.mjs
-// The game built from an earlier commit (default 111d137) and the present build get the same seed and the same stream of key,
+// The game built from an earlier commit (default 854815d) and the present build get the same seed and the same stream of key,
 // mouse and touch events, on a computer, a laptop and a phone. After every batch: scene, mode, the whole state and the
 // events must be equal while the run is on levels 1 to 5. Screens may look different since (a third switch, a fuller game
 // over), so pictures and buttons are not compared, and off play only keys and the big button are used. Needs npm run build:single first.
@@ -11,7 +11,7 @@ import { build } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { launch, open } from './check.mjs';
 
-const BASE = process.argv[3] || '111d137'; mkdirSync('.scratch', { recursive: true });
+const BASE = process.argv[3] || '854815d'; mkdirSync('.scratch', { recursive: true });
 const dir = mkdtempSync(resolve('.scratch/page-')); process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
 execFileSync('tar', ['-xf', '-', '-C', dir], { input: execFileSync('git', ['archive', BASE, 'src', 'data', 'index.html', 'tsconfig.json'], { maxBuffer: 1 << 26 }) });
 await build({ root: dir, configFile: false, logLevel: 'error', plugins: [viteSingleFile()], build: { outDir: 'out', modulePreload: { polyfill: false } } });
