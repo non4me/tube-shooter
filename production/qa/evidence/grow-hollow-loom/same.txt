@@ -1,0 +1,9 @@
+## npm run check:same
+same: 24 seeds x levels 1-15 = 360 runs, 1779709 steps compared one by one, 0 differences
+levels reached 1-17, 636 level ends, 72 games over, 155 lives topped up (in both alike)
+events: back 737, bounce 84, burst 8221, clear 636, cut 467, death 815, dodge 5253, drop 9560, dry 2577, extra 78, giveback 10575, go 628, group 17018, hit 15160, hole 2352, kill 30322, land 5440, light 5515, mend 442, move 227475, over 72, pass 3716, pin 10429, reach 436, shot 139291, sideshot 5230, spawn 42876, spit 4659, stretch 31420, taut 14162, tube 635
+24000 batches equal on both pages; 841 kills, 613 drops, 8 games over
+
+## one-shot-run.sh --audio 60, the reference's inputs (one-shot, then the single file)
+audio	60.0	-9.5	0	-35.9	43	267
+audio	60.0	-9.5	0	-35.9	43	267
