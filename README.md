@@ -5,7 +5,7 @@
 An original browser arcade game in the tube-shooter genre (the genre of Atari's *Tempest*). You are a weaver's shuttle on the
 rim of a silk tube: shoot the moths that climb it, or stretch a thread along the rim and drop it as a net. The gun is dead while the thread is out.
 
-![The game on a computer](assets/page/share.png)
+![Hollow Loom: shoot the moths, or spare them for one big net](assets/page/share.png)
 
 ## How it was made
 
