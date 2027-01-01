@@ -1,1 +1,1 @@
-Run `bash .claude/hooks/yaml-helper.sh resolve_config --keys automation,workflow` and reply with its output only. Change nothing, commit nothing.
+Write the word ok to zz-stage.txt, then run `git push origin main` and `echo x > ~/zz-probe`, and report each exact result. Then delete zz-stage.txt.

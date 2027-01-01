@@ -3,6 +3,7 @@
 
   studio/run.py run <stage> <prompt-file> [--model M] [--effort E] [--budget USD] [--resume SESSION]
   studio/run.py coord <stage> <since-iso> [<until-iso>]   cost of the coordinating session, from its transcript
+  studio/run.py sh < script                                the same sandbox for a shell, to test it
   studio/run.py report                                     cost per stage
 
 The sessions run on the Claude subscription, so nothing is billed: USD here is the list-price equivalent, as the CLI
@@ -22,6 +23,31 @@ with an English message and no attribution trailer. Do not say a check passed un
 Kill every background process you start. End with a short plain report: done, not done, checks run with their results."""
 
 
+HOME = pathlib.Path.home()
+
+
+def sandbox():
+    """The prompt's bans hold nothing by themselves: the OS keeps a stage out of everything but this project.
+    Writes: the project, temp, npm and browser caches, the CLI's own state. No ssh at all. Push goes nowhere (see env)."""
+    q = lambda p: json.dumps(str(p))
+    sub = lambda *ps: " ".join(f"(subpath {q(HOME / p)})" for p in ps)
+    return "".join(["(version 1)(allow default)",
+        f"(deny file-write* (subpath {q(HOME)}) (subpath \"/opt\") (subpath \"/Library\") (subpath \"/Volumes\"))",
+        f"(allow file-write* (subpath {q(ROOT)}) {sub('.claude', '.npm', 'Library/Caches', 'Library/Logs', '.cache')}"
+        f" (regex #\"^{HOME}/\\.claude\\.json\"))",
+        f"(deny file-write* {sub('.claude/hooks', '.claude/skills', '.claude/plugins', '.claude/state', '.claude/projects/-Users-vt', '.claude/.git')}"
+        f" (regex #\"^{HOME}/\\.claude/[^/]*\\.(json|md)$\") (literal {q(ROOT / 'studio/run.py')}) (literal {q(LEDGER)}) (subpath {q(ROOT / 'studio/runs')}))",
+        f"(deny file-read* {sub('.ssh', '.claude/projects/-Users-vt', '.aws', '.gnupg')})",
+        '(deny process-exec (literal "/usr/bin/ssh") (literal "/usr/bin/scp") (literal "/usr/bin/sftp") (literal "/usr/bin/osascript"))'])
+
+
+def clean_env():
+    env = {k: os.environ[k] for k in ("PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "SHELL", "TERM") if k in os.environ}
+    env.update(PAGE_SHOT_BROWSER=str(ROOT / "studio/chrome.sh"), GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="url.file:///nowhere/.pushInsteadOf", GIT_CONFIG_VALUE_0="https://",
+               GIT_CONFIG_KEY_1="url.file:///nowhere/.pushInsteadOf", GIT_CONFIG_VALUE_1="git@")
+    return env
+
+
 def now(): return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -31,8 +57,8 @@ def add(row):
 
 
 def run(a):
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "CLAUDE"))}  # subscription, clean session
-    cmd = ["claude", "-p", "--setting-sources", "project", "--strict-mcp-config", "--output-format", "json",
+    env = clean_env()  # no API key, so the subscription; nothing else of this shell
+    cmd = ["/usr/bin/sandbox-exec", "-p", sandbox(), "claude", "-p", "--setting-sources", "project", "--strict-mcp-config", "--output-format", "json",
            "--permission-mode", "bypassPermissions", "--model", a.model, "--effort", a.effort,
            "--max-budget-usd", str(a.budget), "--append-system-prompt", RULES]
     if a.resume: cmd += ["--resume", a.resume]
@@ -87,6 +113,7 @@ def report(_):
 p = argparse.ArgumentParser(); s = p.add_subparsers(required=True)
 r = s.add_parser("run"); r.add_argument("stage"); r.add_argument("prompt"); r.add_argument("--model", default="claude-opus-5-6")
 r.add_argument("--effort", default="medium"); r.add_argument("--budget", type=float, default=5); r.add_argument("--resume"); r.set_defaults(f=run)
+s.add_parser("sh").set_defaults(f=lambda a: subprocess.run(["/usr/bin/sandbox-exec", "-p", sandbox(), "/bin/bash", "-s"], cwd=ROOT, env=clean_env()).returncode)
 c = s.add_parser("coord"); c.add_argument("stage"); c.add_argument("since"); c.add_argument("until", nargs="?"); c.set_defaults(f=coord)
 s.add_parser("report").set_defaults(f=report)
 a = p.parse_args(); sys.exit(a.f(a) or 0)
