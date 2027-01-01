@@ -3,7 +3,7 @@
 **Verdict: REJECT**, for one first-minute defect (finding 1) with a one-line fix. Nothing else I found blocks.
 
 Judged: commit `145c1f6`, cloned into `$TMPDIR`, `npm ci`, `npm run build`, `npm run build:single`. Headless Chromium on macOS,
-Node 25.8.0. Nothing was fixed.
+Node 25.8.0. Nothing was fixed. `b1a9a76` (deploy and studio files only) was committed while I was testing and is not judged.
 
 ## Findings, hardest first
 
@@ -118,5 +118,6 @@ Node 25.8.0. Nothing was fixed.
 - 60 frames a second on real hardware. `check:frame` (processor slowed 4×, headless) gave frame means of 12 ms (1280x720), 15 ms
   (phone) and 30 ms (1920x1080 ×2), 95th percentiles 17, 34 and 49 ms.
 - A browser other than the headless shell: full Chrome crashes inside this stage's sandbox.
-- `deploy/publish.sh` (publishing is the owner's step; not run).
+- `deploy/publish.sh` (publishing is the owner's step; not run). By reading only: since `b1a9a76` it stops without `DEPLOY_HOST` and
+  `DEPLOY_DIR`, which the README's publish row does not mention.
 - Whether the name "Hollow Loom" is free.
