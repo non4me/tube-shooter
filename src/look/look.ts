@@ -1,109 +1,37 @@
-// PROTOTYPE - NOT FOR PRODUCTION
-// Question: Is "shoot it now, or let it climb and net it with others?" still a real choice after ten minutes?
-// Date: 2027-01-01
 // The picture: tube, figures, effects. It reads the rules' state and never changes it. What does not
 // move (room, silk, woven lanes) is drawn once into a layer; figures are drawn once into sprites.
-(function (root) {
-'use strict';
-const INK = { room: '#0B0E1F', wallA: '#171C3A', wallB: '#1C2245', line: '#3A4470', notch: '#C9B98A', thread: '#35E0C8', rim: '#8E97C4',
-  shot: '#FFE7A8', craft: '#FFF4D6', spit: '#FF3FA4', amber: '#FFB347', text: '#F4EFE2', paper: '#120F22', dim: '#B9B6C4',
-  weave: ['#2C3365', '#30386C', '#343C73'] };
-const TAU = Math.PI * 2;
-const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const mix = (a, b, k) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
-const alpha = (h, a) => { const c = rgb(h); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
-const noise = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }; // fixed, for texture only
-const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+import { Geo } from '../game/geo';
+import type { Rules } from '../game/rules';
+import type { Cause, Enemy, GameEvent, KindId, Net, Point, State, Tables, Tube, Tune } from '../game/types';
+import { figures, motion, type Brush } from './figures';
+import { INK, TAU, alpha, ease, mix, noise } from './palette';
 
-// ---- Figures: one function a kind, drawn in a box 1 wide, "up" (-y) is the way to the rim --------
-// o: frame 0..1 through its movement, lit, hp. Add a kind: add a function here and a line in TABLES.kinds.
-function lantern(g, color, r, glow) { // light behind coloured paper
-  const c = g.createRadialGradient(0, 0.02, 0, 0, 0.02, r);
-  c.addColorStop(0, mix(color, '#FFFFFF', glow ? 0.75 : 0.38)); c.addColorStop(0.45, color); c.addColorStop(1, mix(color, INK.paper, glow ? 0.15 : 0.42));
-  return c;
+export interface Pad { top: number; right: number; bottom: number; left: number }
+type Stroke = [string, number];
+interface Place { x: number; y: number; a: number; aim: number; out: Point; L: number; D: number; rim: Point }
+interface Scrap { x: number; y: number; vx: number; vy: number; a: number; va: number; r: number; t: number; life: number; color: string; shape: Point[] }
+interface Pop { x: number; y: number; s: string; size: number; color: string; t: number }
+interface Death { c: Place; t: number; cause: Cause }
+interface Effects {
+  scraps: Scrap[]; pops: Pop[]; rays: { to: number; t: number }[]; nets: never[]; holes: boolean[]; lean: number;
+  shakeT: number; flash: number; pos: number; recoil: number; tautT: number; dryT: number; pinT: number;
+  death: Death | null; t: number; kickT: number; gainT: number; lifeT: number;
 }
-function cutout(g, path, fill, edge, lw) { // paper: a dark edge outside, the lit sheet, a bright rim inside
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  g.beginPath(); path(); g.strokeStyle = INK.paper; g.lineWidth = (lw || 0.035) + 0.045; g.stroke();
-  g.fillStyle = fill; g.fill(); g.strokeStyle = edge; g.lineWidth = lw || 0.035; g.stroke();
-}
-function strokes(g, color, lw, list) { g.strokeStyle = color; g.lineWidth = lw; g.lineCap = 'round'; g.beginPath(); for (const l of list) { g.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) g.lineTo(l[i], l[i + 1]); } g.stroke(); }
-const figures = {
-  M(g, color, o) { // broad round-cornered wings, a fat short body
-    const flap = 0.66 + 0.34 * (0.5 + 0.5 * Math.cos(o.frame * TAU)), sheet = lantern(g, color, 0.56), edge = mix(color, '#FFFFFF', 0.45);
-    for (const s of [-1, 1]) {
-      g.save(); g.scale(s * flap, 1);
-      cutout(g, () => { g.moveTo(0.04, 0.04); g.bezierCurveTo(0.14, 0.05, 0.3, 0.06, 0.36, 0.14); g.bezierCurveTo(0.42, 0.24, 0.34, 0.4, 0.24, 0.4); g.bezierCurveTo(0.14, 0.4, 0.06, 0.28, 0.04, 0.16); g.closePath(); }, sheet, edge);
-      cutout(g, () => { g.moveTo(0.04, -0.12); g.bezierCurveTo(0.14, -0.26, 0.3, -0.38, 0.41, -0.36); g.bezierCurveTo(0.5, -0.34, 0.49, -0.12, 0.45, 0.0); g.bezierCurveTo(0.4, 0.13, 0.2, 0.12, 0.04, 0.08); g.closePath(); }, sheet, edge);
-      strokes(g, INK.paper, 0.024, [[0.09, -0.07, 0.24, -0.19], [0.1, 0.0, 0.25, 0.02], [0.1, 0.16, 0.22, 0.31]]);
-      g.beginPath(); g.ellipse(0.335, -0.16, 0.075, 0.085, 0.4, 0, TAU); g.fillStyle = INK.paper; g.fill();
-      g.beginPath(); g.ellipse(0.335, -0.16, 0.034, 0.042, 0.4, 0, TAU); g.fillStyle = mix(color, '#FFFFFF', 0.6); g.fill();
-      g.restore();
-    }
-    strokes(g, edge, 0.026, [[-0.03, -0.24, -0.08, -0.36, -0.17, -0.42], [0.03, -0.24, 0.08, -0.36, 0.17, -0.42]]);
-    cutout(g, () => { g.ellipse(0, 0.03, 0.095, 0.27, 0, 0, TAU); }, mix(color, INK.paper, 0.68), color, 0.03);
-    strokes(g, color, 0.03, [[-0.06, -0.03, 0.06, -0.03], [-0.065, 0.06, 0.065, 0.06], [-0.05, 0.15, 0.05, 0.15]]);
-  },
-  L(g, color, o) { // a long thin body, four narrow wings in an X; lit: wings thrown open, white at the heart
-    const edge = mix(color, '#FFFFFF', o.lit ? 0.85 : 0.4), sheet = lantern(g, color, 0.6, o.lit);
-    const hi = o.lit ? 1.12 : 0.62 + 0.05 * Math.sin(o.frame * TAU), lo = o.lit ? 1.98 : 2.52 - 0.05 * Math.sin(o.frame * TAU), wide = o.lit ? 0.105 : 0.068;
-    for (const s of [-1, 1]) for (const a of [lo, hi]) {
-      g.save(); g.translate(0, -0.06); g.rotate(s * a);
-      cutout(g, () => { g.moveTo(0, 0); g.bezierCurveTo(-wide * 0.7, -0.14, -wide * 1.3, -0.36, -0.01, -0.47); g.bezierCurveTo(wide * 1.3, -0.4, wide, -0.14, 0, 0); g.closePath(); }, sheet, edge, 0.026);
-      strokes(g, INK.paper, 0.016, [[0, -0.1, 0, -0.38], [0, -0.2, wide * 0.55, -0.28], [0, -0.2, -wide * 0.55, -0.28], [0, -0.28, wide * 0.5, -0.36]]);
-      g.restore();
-    }
-    cutout(g, () => { g.moveTo(0, -0.34); g.bezierCurveTo(0.07, -0.28, 0.05, -0.1, 0.035, 0.1); g.lineTo(0.0, 0.44); g.lineTo(-0.035, 0.1); g.bezierCurveTo(-0.05, -0.1, -0.07, -0.28, 0, -0.34); g.closePath(); }, o.lit ? '#FFFFFF' : mix(color, INK.paper, 0.55), edge, 0.026);
-    strokes(g, edge, 0.018, [[-0.02, -0.33, -0.1, -0.44], [0.02, -0.33, 0.1, -0.44]]);
-    if (o.lit) { g.fillStyle = '#FFFFFF'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(s * 0.045, -0.3, 0.035, 0.045, 0, 0, TAU); g.fill(); } }
-  },
-  S(g, color, o) { // a long tapering body of overlapping plates, three tail bristles, no wings
-    const edge = mix(color, '#FFFFFF', 0.5), n = 9, spine = i => 0.06 * Math.sin(o.frame * TAU - i * 0.62) * (0.35 + i / n) * 1.3;
-    const y = i => -0.31 + i * 0.066, w = i => 0.19 * Math.sin(Math.PI * (0.34 + 0.60 * i / n)) + 0.015, tx = spine(n), ty = y(n) - 0.03, sway = spine(n + 1.5) * 1.4;
-    const tail = [[tx, ty, tx - 0.1 + sway * 0.5, ty + 0.09, tx - 0.27 + sway, ty + 0.14], [tx, ty, tx + sway, 0.45], [tx, ty, tx + 0.1 + sway * 0.5, ty + 0.09, tx + 0.27 + sway, ty + 0.14]], hx = spine(0);
-    const feel = [[hx - 0.05, -0.36, hx - 0.15, -0.43, hx - 0.32, -0.4, hx - 0.42, -0.31], [hx + 0.05, -0.36, hx + 0.15, -0.43, hx + 0.32, -0.4, hx + 0.42, -0.31]];
-    strokes(g, INK.paper, 0.075, tail.concat(feel)); strokes(g, edge, 0.028, tail); strokes(g, color, 0.022, feel);
-    const legs = []; for (let i = 1; i < 5; i++) for (const k of [-1, 1]) legs.push([spine(i) + k * w(i) * 0.8, y(i), spine(i) + k * (w(i) + 0.09), y(i) + 0.05]); strokes(g, color, 0.024, legs);
-    g.lineJoin = 'round'; g.beginPath(); // the whole outline first, so it reads as one body
-    for (let i = 0; i <= n; i++) g.lineTo(spine(i) - w(i) * 0.9, y(i)); for (let i = n; i >= 0; i--) g.lineTo(spine(i) + w(i) * 0.9, y(i)); g.quadraticCurveTo(hx, -0.5, hx - w(0), y(0)); g.closePath(); g.strokeStyle = INK.paper; g.lineWidth = 0.085; g.stroke(); g.fillStyle = INK.paper; g.fill();
-    for (let i = n; i >= 0; i--) { // plates like roof tiles, the lit edge toward the tail
-      const x = spine(i), ww = w(i) * 1.04, yy = y(i) + 0.012, top = i ? 0.062 : 0.115;
-      g.beginPath(); g.moveTo(x - ww, yy); g.quadraticCurveTo(x - ww * 0.85, yy - top, x, yy - top * 1.15); g.quadraticCurveTo(x + ww * 0.85, yy - top, x + ww, yy); g.quadraticCurveTo(x, yy + 0.05, x - ww, yy); g.closePath();
-      g.fillStyle = mix(mix(color, '#FFFFFF', 0.4 - 0.05 * i), INK.paper, 0.035 * i); g.fill(); g.strokeStyle = INK.paper; g.lineWidth = 0.013; g.stroke();
-    }
-    g.fillStyle = INK.paper; for (const k of [-1, 1]) { g.beginPath(); g.ellipse(hx + k * 0.065, -0.345, 0.024, 0.03, 0, 0, TAU); g.fill(); }
-  },
-  W(g, color, o) { // a wide domed shell with eight lamps in it (the hits left), a long snout, six legs
-    const edge = mix(color, '#FFFFFF', 0.4), step = Math.sin(o.frame * TAU) * 0.035, legs = [];
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const k = step * (i % 2 ? s : -s), y = -0.06 + i * 0.15; legs.push([s * 0.26, y, s * 0.42, y - 0.07 + k, s * 0.49, y + 0.07 + k]); }
-    strokes(g, INK.paper, 0.1, legs); strokes(g, color, 0.045, legs);
-    strokes(g, edge, 0.022, [[-0.02, -0.32, -0.12, -0.33, -0.17, -0.41], [0.02, -0.32, 0.12, -0.33, 0.17, -0.41]]);
-    cutout(g, () => { g.moveTo(-0.055, -0.16); g.quadraticCurveTo(-0.045, -0.34, -0.025, -0.45); g.lineTo(0.025, -0.45); g.quadraticCurveTo(0.045, -0.34, 0.055, -0.16); g.closePath(); }, mix(color, INK.paper, 0.3), edge, 0.026);
-    cutout(g, () => { g.ellipse(0, -0.17, 0.17, 0.1, 0, 0, TAU); }, mix(color, INK.paper, 0.45), edge, 0.028);
-    cutout(g, () => { g.moveTo(-0.37, 0.24); g.bezierCurveTo(-0.4, -0.06, -0.22, -0.18, 0, -0.18); g.bezierCurveTo(0.22, -0.18, 0.4, -0.06, 0.37, 0.24); g.quadraticCurveTo(0.2, 0.44, 0, 0.44); g.quadraticCurveTo(-0.2, 0.44, -0.37, 0.24); g.closePath(); }, mix(color, INK.paper, 0.5), color, 0.045);
-    strokes(g, INK.paper, 0.034, [[0, -0.15, 0, 0.42]]);
-    const spots = [[0.1, -0.04], [0.24, 0.06], [0.11, 0.15], [0.2, 0.28]];
-    for (let i = 0; i < 8; i++) {
-      const p = spots[i >> 1], x = (i % 2 ? 1 : -1) * p[0], lit = 7 - i < o.hp;
-      g.beginPath(); g.ellipse(x, p[1], 0.062, 0.05, (i % 2 ? 1 : -1) * 0.5, 0, TAU); g.fillStyle = lit ? mix(color, '#FFFFFF', 0.45) : INK.paper; g.fill();
-    }
-  },
-};
-const motion = { // frames and their pace, the kind's own way of moving
-  M: { frames: 8, pace: 5.5 }, L: { frames: 4, pace: 0.9 }, S: { frames: 10, pace: 2.6 }, W: { frames: 6, pace: 1.3 } };
+/** The tube being wiped away. */
+interface Old { tube: Tube; layer: HTMLCanvasElement; holes: boolean[]; U: number; cx: number; cy: number }
 
 /** The picture for one canvas. settings: { reduced }. */
-function makeLook(canvas, tune, TABLES, settings) {
-  const ctx = canvas.getContext('2d', { alpha: false });
-  let W = 0, H = 0, R = 1, U = 1, cx = 0, cy = 0, tube = null, touch = false, pad = { top: 0, right: 0, bottom: 0, left: 0 };
-  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
-  let layer = null, lg = null, old = null, baked = [], cloth = null;
-  let fx = { scraps: [], pops: [], rays: [], shakeT: 0, flash: 0, pos: 0, recoil: 0, tautT: 0, dryT: 0, pinT: 0, death: null, t: 0, kickT: 0, gainT: 0, lifeT: 0 };
+export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, settings: { reduced: boolean }) {
+  const ctx = canvas.getContext('2d', { alpha: false })!;
+  let W = 0, H = 0, R = 1, U = 1, cx = 0, cy = 0, tube: Tube = null!, touch = false, pad: Pad = { top: 0, right: 0, bottom: 0, left: 0 }; // no tube until setTube
+  const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+  let layer: HTMLCanvasElement = null!, lg: Brush = null!, old: Old | null = null, baked: number[] = [], cloth: { c: HTMLCanvasElement; W: number; H: number } | null = null;
+  let fx: Effects = { scraps: [], pops: [], rays: [], nets: [], holes: [], lean: 0, shakeT: 0, flash: 0, pos: 0, recoil: 0, tautT: 0, dryT: 0, pinT: 0, death: null, t: 0, kickT: 0, gainT: 0, lifeT: 0 };
 
   // ---- Projection (numbers 2) --------------------------------------------------------------
   /** The tube's own box in shape units: the rim and the far end. */
-  function shapeBox(t) {
-    const far = 1 / (1 + tune.perspective), xs = [], ys = [];
+  function shapeBox(t: Tube) {
+    const far = 1 / (1 + tune.perspective), xs: number[] = [], ys: number[] = [];
     for (const p of t.pts) { xs.push(p[0], t.v[0] + (p[0] - t.v[0]) * far); ys.push(p[1], t.v[1] + (p[1] - t.v[1]) * far); }
     return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   }
@@ -118,29 +46,29 @@ function makeLook(canvas, tune, TABLES, settings) {
   }
   /** The tube with the craft's margin round it, on the screen. */
   function tubeBox() { const b = shapeBox(tube), m = tune.touchRim; return { x0: cx + U * (b.x0 - m), x1: cx + U * (b.x1 + m), y0: cy + U * (b.y0 - m), y1: cy + U * (b.y1 + m) }; }
-  const persp = d => 1 / (1 + tune.perspective * d);
-  function pt(p, d) { const s = persp(d), v = tube.v; return [cx + U * (v[0] + (p[0] - v[0]) * s), cy + U * (v[1] + (p[1] - v[1]) * s)]; }
-  const edge = (i, d) => pt(tube.pts[((i % tube.pts.length) + tube.pts.length) % tube.pts.length], d);
-  function across(i, u, d) { const a = tube.pts[i], b = tube.pts[(i + 1) % tube.pts.length]; return pt([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], d); }
-  const middle = (i, d) => pt(tube.mids[i], d);
-  const bodyAt = (i, d) => Math.max(touch ? tune.bodyMinTouch : tune.bodyMinPx, Math.min(tune.bodyOfLane * tube.widths[i] * U, tune.bodyMaxU * U) * persp(d));
+  const persp = (d: number) => 1 / (1 + tune.perspective * d);
+  function pt(p: number[], d: number): Point { const s = persp(d), v = tube.v; return [cx + U * (v[0] + (p[0] - v[0]) * s), cy + U * (v[1] + (p[1] - v[1]) * s)]; }
+  const edge = (i: number, d: number) => pt(tube.pts[((i % tube.pts.length) + tube.pts.length) % tube.pts.length], d);
+  function across(i: number, u: number, d: number) { const a = tube.pts[i], b = tube.pts[(i + 1) % tube.pts.length]; return pt([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], d); }
+  const middle = (i: number, d: number) => pt(tube.mids[i], d);
+  const bodyAt = (i: number, d: number) => Math.max(touch ? tune.bodyMinTouch : tune.bodyMinPx, Math.min(tune.bodyOfLane * tube.widths[i] * U, tune.bodyMaxU * U) * persp(d));
   /** A place between lanes (a slide): screen point, body width and "up" angle. */
-  function place(i, d, slide, dir) {
+  function place(i: number, d: number, slide: number, dir: number) {
     const a = middle(i, d), vx = cx + U * tube.v[0], vy = cy + U * tube.v[1]; let x = a[0], y = a[1], w = bodyAt(i, d);
-    if (slide > 0) { const j = root.Geo.lane(tube, i - dir); if (j >= 0) { const b = middle(j, d), k = ease(slide); x += (b[0] - x) * k; y += (b[1] - y) * k; w += (bodyAt(j, d) - w) * k; } }
+    if (slide > 0) { const j = Geo.lane(tube, i - dir); if (j >= 0) { const b = middle(j, d), k = ease(slide); x += (b[0] - x) * k; y += (b[1] - y) * k; w += (bodyAt(j, d) - w) * k; } }
     return { x, y, w, a: Math.atan2(y - vy, x - vx) + Math.PI / 2 };
   }
 
   // ---- The layer: room, silk, woven lanes ------------------------------------------------------
-  function lanePath(g, i, d0, d1) { const a = edge(i, d0), b = edge(i + 1, d0), c = edge(i + 1, d1), e = edge(i, d1); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.lineTo(e[0], e[1]); g.closePath(); }
-  function poly(g, i, list) { list.forEach((p, k) => { const q = across(i, p[0], p[1]); if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); }
+  function lanePath(g: Brush, i: number, d0: number, d1: number) { const a = edge(i, d0), b = edge(i + 1, d0), c = edge(i + 1, d1), e = edge(i, d1); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.lineTo(e[0], e[1]); g.closePath(); }
+  function poly(g: Brush, i: number, list: number[][]) { list.forEach((p, k) => { const q = across(i, p[0], p[1]); if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); }
   const ROWS = 14;
   /** The woven pattern on lane i after n falls, from the rim down to depth to. */
-  function weave(g, i, n, to) {
+  function weave(g: Brush, i: number, n: number, to: number) {
     if (n < 1) return;
     g.save(); g.beginPath(); lanePath(g, i, 0, to); g.clip();
     for (let r = 0; r < ROWS && r / ROWS < to; r++) {
-      const a = r / ROWS, h = 1 / ROWS, y = v => a + h * v;
+      const a = r / ROWS, h = 1 / ROWS, y = (v: number) => a + h * v;
       g.fillStyle = INK.weave[Math.min(3, n) - 1];
       g.beginPath(); poly(g, i, [[0.5, y(0)], [0.96, y(0.5)], [0.5, y(1)], [0.04, y(0.5)]]); poly(g, i, [[0.5, y(0.26)], [0.72, y(0.5)], [0.5, y(0.74)], [0.28, y(0.5)]].reverse()); g.fill('evenodd');
       if (n > 1) { g.beginPath(); poly(g, i, [[0.5, y(0.38)], [0.61, y(0.5)], [0.5, y(0.62)], [0.39, y(0.5)]]); for (const u of [0.02, 0.98]) { const k = u < 0.5 ? 1 : -1; poly(g, i, [[u, y(-0.24)], [u + 0.25 * k, y(0)], [u, y(0.24)]]); } g.fill(); }
@@ -148,7 +76,7 @@ function makeLook(canvas, tune, TABLES, settings) {
     }
     g.restore();
   }
-  function silk(g, i, n) { // one lane's wall, whole
+  function silk(g: Brush, i: number, n: number) { // one lane's wall, whole
     const a = middle(i, 0), b = middle(i, 1), base = i % 2 ? INK.wallB : INK.wallA, t = tube.tangents[i];
     const sheen = 0.5 + 0.5 * (t[0] * 0.55 - t[1] * 0.83); // lit from the lower left, so the cloth turns in the light
     const w = g.createLinearGradient(a[0], a[1], b[0], b[1]);
@@ -168,8 +96,8 @@ function makeLook(canvas, tune, TABLES, settings) {
     for (const j of [i, i + 1]) { const p = edge(j, 0), q = edge(j, 1); g.strokeStyle = INK.line; g.lineWidth = 1.5; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
     const p = edge(i, 1), q = edge(i + 1, 1); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
   }
-  function bakeAll(weaves) {
-    layer = mk(W * R, H * R); lg = layer.getContext('2d'); const g = lg; g.scale(R, R);
+  function bakeAll(weaves: number[]) {
+    layer = mk(W * R, H * R); lg = layer.getContext('2d')!; const g = lg; g.scale(R, R);
     g.fillStyle = INK.room; g.fillRect(0, 0, W, H);
     const reach = Math.max(W, H) * 0.75, lamp = g.createRadialGradient(cx, cy + U * 0.55, U * 0.25, cx, cy + U * 0.45, reach);
     lamp.addColorStop(0, 'rgba(255,170,92,0.30)'); lamp.addColorStop(0.4, 'rgba(214,120,72,0.13)'); lamp.addColorStop(1, 'rgba(120,60,60,0)');
@@ -191,16 +119,16 @@ function makeLook(canvas, tune, TABLES, settings) {
   }
 
   // ---- Sprites ------------------------------------------------------------------------------------
-  const sprites = new Map(), SIZES = [20, 40, 80, 160, 320];
-  function sprite(kind, frame, lit, hp, px) {
+  const sprites = new Map<string, HTMLCanvasElement>(), SIZES = [20, 40, 80, 160, 320];
+  function sprite(kind: KindId, frame: number, lit: boolean, hp: number, px: number) {
     const size = SIZES.find(s => s >= px * R) || 320, key = kind + frame + (lit ? 'l' : '') + '_' + hp + '_' + size;
     let c = sprites.get(key);
     if (!c) {
-      c = mk(size * 1.6, size * 1.6); const g = c.getContext('2d'), color = TABLES.kinds[kind].color;
+      c = mk(size * 1.6, size * 1.6); const g = c.getContext('2d')!, color = TABLES.kinds[kind].color;
       g.translate(c.width / 2, c.height / 2); g.scale(size, size);
       const halo = g.createRadialGradient(0, 0, 0.1, 0, 0, 0.78); halo.addColorStop(0, alpha(color, lit ? 0.7 : 0.38)); halo.addColorStop(1, alpha(color, 0));
       g.fillStyle = halo; g.fillRect(-0.8, -0.8, 1.6, 1.6);
-      const f = mk(c.width, c.height), q = f.getContext('2d'); q.setTransform(g.getTransform());
+      const f = mk(c.width, c.height), q = f.getContext('2d')!; q.setTransform(g.getTransform());
       figures[kind](q, color, { frame: frame / motion[kind].frames, lit, hp });
       q.globalCompositeOperation = 'source-atop'; // folded down the middle, one half turned from the lamp
       const fold = q.createLinearGradient(-0.5, 0, 0.5, 0); fold.addColorStop(0, 'rgba(255,240,210,0.10)'); fold.addColorStop(0.495, 'rgba(255,240,210,0.16)'); fold.addColorStop(0.505, 'rgba(10,6,30,0.34)'); fold.addColorStop(1, 'rgba(10,6,30,0.16)'); q.fillStyle = fold; q.fillRect(-0.8, -0.8, 1.6, 1.6);
@@ -209,16 +137,16 @@ function makeLook(canvas, tune, TABLES, settings) {
     }
     return c;
   }
-  function figure(g, kind, x, y, w, a, time, o) {
+  function figure(g: Brush, kind: KindId, x: number, y: number, w: number, a: number, time: number, o?: { lit?: boolean; hp?: number }) {
     const m = motion[kind], f = Math.floor((((time * m.pace) % 1) + 1) % 1 * m.frames), c = sprite(kind, f, !!(o && o.lit), o && o.hp !== undefined && TABLES.kinds[kind].hits > 1 ? o.hp : 0, w);
     g.save(); g.translate(x, y); g.rotate(a); g.drawImage(c, -w * 0.8, -w * 0.8, w * 1.6, w * 1.6); g.restore();
   }
 
-  let ahead = []; // sprites still to draw: two a step from the title on, so none is drawn first in the thick of it
+  let ahead: Parameters<typeof sprite>[] = []; // sprites still to draw: two a step from the title on, so none is drawn first in the thick of it
   function plan() {
     sprites.clear(); ahead = [];
     const px = [1, 0.6, 0.38, 0.22].map(k => tune.bodyMaxU * U * k).concat(tune.bodyMinPx, tune.bodyMinTouch), sizes = [...new Set(px.map(p => SIZES.find(s => s >= p * R) || 320))];
-    for (const kind in figures) for (const size of sizes) for (let f = 0; f < motion[kind].frames; f++) {
+    for (const kind of Object.keys(figures) as KindId[]) for (const size of sizes) for (let f = 0; f < motion[kind].frames; f++) {
       const hits = TABLES.kinds[kind].hits; for (let hp = hits > 1 ? hits : 0; hp >= (hits > 1 ? 1 : 0); hp--) ahead.push([kind, f, false, hp, size / R]);
       if (kind === 'L') ahead.push([kind, f, true, 0, size / R]);
     }
@@ -227,7 +155,7 @@ function makeLook(canvas, tune, TABLES, settings) {
 
   // ---- Craft: a weaver's shuttle ------------------------------------------------------------------
   /** In its own frame: x along the rim, -y toward the tube. L long, D deep, aim: nozzle turn. */
-  function shuttle(g, L, D, o) {
+  function shuttle(g: Brush, L: number, D: number, o: { nozzle?: boolean; aim?: number; recoil?: number; thread?: number }) {
     const x = L / 2, y = D / 2;
     g.lineJoin = 'round';
     if (o.nozzle !== false) {
@@ -246,11 +174,11 @@ function makeLook(canvas, tune, TABLES, settings) {
     for (let i = 0; i < n; i++) { const px = (i - 3.5) / 8 * x * 0.72; g.beginPath(); g.moveTo(px, -y * 0.3); g.lineTo(px, y * 0.3); g.strokeStyle = i < lit ? INK.thread : '#4B3A49'; g.lineWidth = Math.max(1, x * 0.055); g.stroke(); }
   }
   /** Where the craft's picture is: between lanes it runs along the rim. */
-  function craftPlace() {
-    const n = tube.n, f = tube.closed ? ((fx.pos % n) + n) % n : Math.max(0, Math.min(n - 1, fx.pos)), i = Math.floor(f), k = f - i, j = root.Geo.lane(tube, i + 1);
-    const out = l => { const t = tube.tangents[l], m = tube.mids[l]; let nx = t[1], ny = -t[0]; if (nx * (m[0] - tube.v[0]) + ny * (m[1] - tube.v[1]) < 0) { nx = -nx; ny = -ny; } return [nx, ny]; };
+  function craftPlace(): Place {
+    const n = tube.n, f = tube.closed ? ((fx.pos % n) + n) % n : Math.max(0, Math.min(n - 1, fx.pos)), i = Math.floor(f), k = f - i, j = Geo.lane(tube, i + 1);
+    const out = (l: number): Point => { const t = tube.tangents[l], m = tube.mids[l]; let nx = t[1], ny = -t[0]; if (nx * (m[0] - tube.v[0]) + ny * (m[1] - tube.v[1]) < 0) { nx = -nx; ny = -ny; } return [nx, ny]; };
     let m = tube.mids[i], o = out(i), w = bodyAt(i, 0);
-    if (k > 0.001 && j >= 0) { const b = tube.mids[j], q = out(j); m = [m[0] + (b[0] - m[0]) * k, m[1] + (b[1] - m[1]) * k]; o = [o[0] + (q[0] - o[0]) * k, o[1] + (q[1] - o[1]) * k]; const l = Math.hypot(o[0], o[1]) || 1; o = [o[0] / l, o[1] / l]; w += (bodyAt(j, 0) - w) * k; }
+    if (k > 0.001 && j >= 0) { const b = tube.mids[j], q = out(j); m = [m[0] + (b[0] - m[0]) * k, m[1] + (b[1] - m[1]) * k] as Point; o = [o[0] + (q[0] - o[0]) * k, o[1] + (q[1] - o[1]) * k]; const l = Math.hypot(o[0], o[1]) || 1; o = [o[0] / l, o[1] / l]; w += (bodyAt(j, 0) - w) * k; }
     const p = pt(m, 0), D = 0.11 * U, off = D * 0.5 + U * 0.022, x = p[0] + o[0] * off, y = p[1] + o[1] * off;
     const a = Math.atan2(o[1], o[0]) - Math.PI / 2, vx = cx + U * tube.v[0], vy = cy + U * tube.v[1];
     let aim = Math.atan2(vy - y, vx - x) + Math.PI / 2 - a; aim = Math.atan2(Math.sin(aim), Math.cos(aim));
@@ -258,29 +186,29 @@ function makeLook(canvas, tune, TABLES, settings) {
   }
 
   // ---- Small marks -----------------------------------------------------------------------------------
-  function spark(g, x, y, r, turn) {
-    const star = k => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = turn + i * Math.PI / 4, q = i % 2 ? r * 0.30 * k : r * k; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); };
+  function spark(g: Brush, x: number, y: number, r: number, turn: number) {
+    const star = (k: number) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = turn + i * Math.PI / 4, q = i % 2 ? r * 0.30 * k : r * k; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); };
     const h = g.createRadialGradient(x, y, 0, x, y, r * 1.9); h.addColorStop(0, alpha(INK.spit, 0.55)); h.addColorStop(1, alpha(INK.spit, 0)); g.fillStyle = h; g.beginPath(); g.arc(x, y, r * 1.9, 0, TAU); g.fill();
     g.lineJoin = 'miter'; star(1.12); g.strokeStyle = '#1A0614'; g.lineWidth = Math.max(3, r * 0.34); g.stroke(); g.fillStyle = INK.spit; g.fill(); star(0.62); g.fillStyle = '#FFFFFF'; g.fill();
   }
-  function text(s, x, y, size, color, align, weight, spacing) {
+  function text(s: string, x: number, y: number, size: number, color?: string, align?: CanvasTextAlign, weight?: number, spacing?: number) {
     ctx.font = `${weight || 600} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
     if ('letterSpacing' in ctx) ctx.letterSpacing = (spacing || 0) + 'px';
     ctx.fillStyle = color || INK.text; ctx.fillText(s, x, y);
     const w = ctx.measureText(s).width; if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; return w;
   }
-  function textWidth(s, size, weight) { ctx.font = `${weight || 600} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; return ctx.measureText(s).width; }
-  const textSize = k => Math.max(tune.textMinPx, tune.textPart * Math.min(W, H)) * (k || 1);
-  function plate(x, y, w, h, a) { ctx.fillStyle = `rgba(8,9,22,${a === undefined ? 0.78 : a})`; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(12, h / 3)); ctx.fill(); }
+  function textWidth(s: string, size: number, weight?: number) { ctx.font = `${weight || 600} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; return ctx.measureText(s).width; }
+  const textSize = (k?: number) => Math.max(tune.textMinPx, tune.textPart * Math.min(W, H)) * (k || 1);
+  function plate(x: number, y: number, w: number, h: number, a?: number) { ctx.fillStyle = `rgba(8,9,22,${a === undefined ? 0.78 : a})`; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(12, h / 3)); ctx.fill(); }
 
   // ---- Parts of the moving picture, back to front ------------------------------------------------------
-  function rimRuns(t, holes) { // stretches of whole rim, as lists of points
-    const runs = []; let run = null;
+  function rimRuns(t: Tube, holes: boolean[]) { // stretches of whole rim, as lists of points
+    const runs: number[][] = []; let run: number[] | null = null;
     for (let i = 0; i < t.n; i++) { if (holes[i]) { run = null; continue; } if (!run) runs.push(run = [i]); run.push(i + 1); }
-    if (t.closed && runs.length > 1 && !holes[0] && !holes[t.n - 1]) runs[0] = runs.pop().slice(0, -1).concat(runs[0]);
+    if (t.closed && runs.length > 1 && !holes[0] && !holes[t.n - 1]) runs[0] = runs.pop()!.slice(0, -1).concat(runs[0]);
     return runs;
   }
-  function drawRim(G, holes) {
+  function drawRim(holes: boolean[]) {
     const count = holes.reduce((s, h) => s + (h ? 1 : 0), 0), warn = Math.ceil(tube.n * tune.collapsePart) - count <= tune.rimWarn && count > 0;
     const shake = warn && !settings.reduced ? 1 : 0, t = fx.t;
     for (const run of rimRuns(tube, holes)) {
@@ -298,80 +226,80 @@ function makeLook(canvas, tune, TABLES, settings) {
       const p = edge(j, 0), r = Math.max(2.2, U * 0.0125); ctx.fillStyle = '#0C0E20'; ctx.beginPath(); ctx.arc(p[0], p[1], r * 1.5, 0, TAU); ctx.fill(); ctx.fillStyle = '#C6B9B4'; ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.85, 0, TAU); ctx.fill();
     }
   }
-  function drawHole(i, holes) {
+  function drawHole(i: number, holes: boolean[]) {
     // where V is far off (River) a depth is a long way on the screen: shorter tears, and fewer of them
-    const long = tube.v[1] < -0.5, z = long ? tune.holeLong : 1, n = long ? 5 : 9, deep = k => z * (0.11 + 0.055 * noise(i * 7 + k * 3.1) + (k % 2 ? 0.035 : -0.02));
+    const long = tube.v[1] < -0.5, z = long ? tune.holeLong : 1, n = long ? 5 : 9, deep = (k: number) => z * (0.11 + 0.055 * noise(i * 7 + k * 3.1) + (k % 2 ? 0.035 : -0.02));
     ctx.beginPath(); const a = edge(i, -0.012), b = edge(i + 1, -0.012); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
-    const torn = []; for (let k = n; k >= 0; k--) torn.push(across(i, k / n, k === 0 || k === n ? 0.03 * z : deep(k)));
+    const torn: Point[] = []; for (let k = n; k >= 0; k--) torn.push(across(i, k / n, k === 0 || k === n ? 0.03 * z : deep(k)));
     torn.forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); ctx.fillStyle = '#020207'; ctx.fill();
     ctx.beginPath(); torn.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = INK.amber; ctx.lineWidth = Math.max(1.8, U * 0.009); ctx.lineJoin = 'miter'; ctx.stroke();
     ctx.strokeStyle = alpha(INK.amber, 0.75); ctx.lineWidth = 1.1; ctx.beginPath(); // frayed ends
     for (let k = 1; k < n; k++) { const p = across(i, k / n, deep(k)), q = across(i, k / n + 0.05 * (noise(k + i) - 0.5), deep(k) - z * (0.05 + 0.03 * noise(k * 5 + i))); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
-    for (const s of [0, 1]) for (let k = 0; k < (holes[root.Geo.lane(tube, i + (s ? 1 : -1))] ? 0 : 4); k++) { const p = across(i, s, 0), q = across(i, s + (s ? -1 : 1) * (0.1 + 0.11 * noise(k + i * 3)), z * (-0.02 + k * 0.016)); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+    for (const s of [0, 1]) for (let k = 0; k < (holes[Geo.lane(tube, i + (s ? 1 : -1))] ? 0 : 4); k++) { const p = across(i, s, 0), q = across(i, s + (s ? -1 : 1) * (0.1 + 0.11 * noise(k + i * 3)), z * (-0.02 + k * 0.016)); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
     ctx.stroke();
   }
-  function drawGnaw(e) { // the wedge that fills up under a landed enemy
+  function drawGnaw(e: Enemy) { // the wedge that fills up under a landed enemy
     const k = Math.min(1, e.gnawT / e.gnawFor), tip = tube.v[1] < -0.5 ? 0.17 * tune.holeLong : 0.17;
     ctx.beginPath(); poly(ctx, e.lane, [[0.06, 0], [0.94, 0], [0.5, tip]]); ctx.fillStyle = 'rgba(6,5,12,0.8)'; ctx.fill(); ctx.strokeStyle = INK.amber; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.beginPath(); poly(ctx, e.lane, [[0.5 - 0.42 * k, tip * (1 - k)], [0.5 + 0.42 * k, tip * (1 - k)], [0.5, tip]]); ctx.fillStyle = INK.amber; ctx.fill();
   }
-  function cord(points, width) {
+  function cord(points: number[][], width: number) {
     const line = () => { ctx.beginPath(); points.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); };
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     line(); ctx.strokeStyle = alpha(INK.thread, 0.20); ctx.lineWidth = width * 3.4; ctx.stroke(); ctx.strokeStyle = '#06211F'; ctx.lineWidth = width * 1.6; ctx.stroke(); ctx.strokeStyle = INK.thread; ctx.lineWidth = width; ctx.stroke();
     ctx.setLineDash([width * 0.45, width * 0.75]); ctx.lineCap = 'butt'; ctx.strokeStyle = '#B9FFF3'; ctx.lineWidth = width * 0.45; ctx.stroke(); ctx.setLineDash([]);
   }
-  function drawThread(G, lanes, place) {
-    const th = G.thread;
+  function drawThread(G: State, lanes: number[], place: { x: number; y: number }) {
+    const th = G.thread!;
     for (const i of lanes) { // the lanes it would fall down
       const a = middle(i, 0), b = middle(i, 1), c = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); c.addColorStop(0, alpha(INK.thread, 0.24)); c.addColorStop(0.55, alpha(INK.thread, 0.09)); c.addColorStop(1, alpha(INK.thread, 0.02));
       ctx.beginPath(); lanePath(ctx, i, 0, 1); ctx.fillStyle = c; ctx.fill();
     }
-    const s = Math.sign(th.off) || 1, w = Math.max(4.5, U * 0.021), pts = [];
+    const s = Math.sign(th.off) || 1, w = Math.max(4.5, U * 0.021), pts: Point[] = [];
     lanes.forEach((l, k) => { if (!k) pts.push(edge(s > 0 ? l : l + 1, 0)); pts.push(edge(s > 0 ? l + 1 : l, 0)); });
     const slack = fx.tautT > 0 && !settings.reduced ? Math.sin(fx.t * 90) * 2.2 * fx.tautT / 0.2 : 0;
     cord(pts.map(p => [p[0] + slack, p[1] - slack]), w);
     if (lanes.length > 1 || fx.pinT > 0) { ctx.strokeStyle = INK.thread; ctx.lineWidth = Math.max(1.5, w * 0.4); const e = pts[pts.length - 1]; ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(place.x, place.y); ctx.stroke(); }
     const m = middle(th.pin, 0), t = tube.tangents[th.pin], a = Math.atan2(t[1], t[0]), r = w * (1.25 + 1.3 * Math.max(0, fx.pinT) / 0.15); // the knot at the pin
     ctx.save(); ctx.translate(m[0], m[1]); ctx.rotate(a);
-    for (const pass of [['#06211F', w * 1.35], [INK.thread, w * 0.75], ['#D6FFF8', w * 0.22]]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); ctx.ellipse(-r * 0.75, 0, r, r * 0.85, 0.5, 0, TAU); ctx.moveTo(r * 1.6, 0); ctx.ellipse(r * 0.75, 0, r, r * 0.85, -0.5, 0, TAU); ctx.stroke(); }
+    for (const pass of [['#06211F', w * 1.35], [INK.thread, w * 0.75], ['#D6FFF8', w * 0.22]] as Stroke[]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); ctx.ellipse(-r * 0.75, 0, r, r * 0.85, 0.5, 0, TAU); ctx.moveTo(r * 1.6, 0); ctx.ellipse(r * 0.75, 0, r, r * 0.85, -0.5, 0, TAU); ctx.stroke(); }
     ctx.restore();
   }
-  function bracket(x, y, w, a) {
+  function bracket(x: number, y: number, w: number, a: number) {
     const r = w * 0.62 + 3, k = r * 0.42; ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-    for (const pass of [['#06211F', Math.max(4, w * 0.11)], [INK.thread, Math.max(2, w * 0.055)]]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.lineCap = 'round'; ctx.lineJoin = 'miter'; ctx.beginPath(); for (const sx of [-1, 1]) for (const sy of [-1, 1]) { ctx.moveTo(sx * r, sy * (r - k)); ctx.lineTo(sx * r, sy * r); ctx.lineTo(sx * (r - k), sy * r); } ctx.stroke(); }
+    for (const pass of [['#06211F', Math.max(4, w * 0.11)], [INK.thread, Math.max(2, w * 0.055)]] as Stroke[]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.lineCap = 'round'; ctx.lineJoin = 'miter'; ctx.beginPath(); for (const sx of [-1, 1]) for (const sy of [-1, 1]) { ctx.moveTo(sx * r, sy * (r - k)); ctx.lineTo(sx * r, sy * r); ctx.lineTo(sx * (r - k), sy * r); } ctx.stroke(); }
     ctx.restore();
   }
-  function drawNet(n, al) {
+  function drawNet(n: Net, al: number) {
     const d = Math.min(1, n.d + al / 60 / tune.netFall), fade = n.t > tune.netFall ? Math.max(0, 1 - (n.t - tune.netFall) / 0.1) : 1, back = Math.max(0, d - 0.26), count = n.lanes.length;
-    const s = count > 1 && root.Geo.lane(tube, n.lanes[0] + 1) !== n.lanes[1] ? -1 : 1, list = s > 0 ? n.lanes : n.lanes.slice().reverse();
-    const sag = (k, u, v) => { const x = (k + u) / count; return back + (d - back) * v * (0.72 + 0.28 * Math.sin(Math.PI * x)); };
+    const s = count > 1 && Geo.lane(tube, n.lanes[0] + 1) !== n.lanes[1] ? -1 : 1, list = s > 0 ? n.lanes : n.lanes.slice().reverse();
+    const sag = (k: number, u: number, v: number) => { const x = (k + u) / count; return back + (d - back) * v * (0.72 + 0.28 * Math.sin(Math.PI * x)); };
     ctx.save(); ctx.globalAlpha = fade; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     list.forEach((l, k) => { ctx.beginPath(); lanePath(ctx, l, back, Math.max(back + 0.001, sag(k, 0.5, 1))); ctx.fillStyle = alpha(INK.thread, 0.15); ctx.fill(); });
     const nu = 4, nv = 5; ctx.beginPath();
-    list.forEach((l, k) => { for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) { const p = (u, v) => across(l, u / nu, sag(k, u / nu, v / nv)), q = p(a, b), r = p(a + 1, b + 1), x = p(a + 1, b), y = p(a, b + 1); ctx.moveTo(q[0], q[1]); ctx.lineTo(r[0], r[1]); ctx.moveTo(x[0], x[1]); ctx.lineTo(y[0], y[1]); } });
+    list.forEach((l, k) => { for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) { const p = (u: number, v: number) => across(l, u / nu, sag(k, u / nu, v / nv)), q = p(a, b), r = p(a + 1, b + 1), x = p(a + 1, b), y = p(a, b + 1); ctx.moveTo(q[0], q[1]); ctx.lineTo(r[0], r[1]); ctx.moveTo(x[0], x[1]); ctx.lineTo(y[0], y[1]); } });
     ctx.strokeStyle = alpha(INK.thread, 0.85); ctx.lineWidth = Math.max(1, U * 0.006 * (0.4 + persp(d))); ctx.stroke();
-    const lead = []; list.forEach((l, k) => { for (let u = k ? 1 : 0; u <= 4; u++) lead.push(across(l, u / 4, sag(k, u / 4, 1))); }); cord(lead, Math.max(2, U * 0.02 * persp(d) + 1));
+    const lead: Point[] = []; list.forEach((l, k) => { for (let u = k ? 1 : 0; u <= 4; u++) lead.push(across(l, u / 4, sag(k, u / 4, 1))); }); cord(lead, Math.max(2, U * 0.02 * persp(d) + 1));
     ctx.restore();
   }
-  function drawScrap(s, al) {
+  function drawScrap(s: Scrap, al: number) {
     const t = s.t + al / 60, k = 1 - t / s.life; if (k <= 0) return;
     ctx.save(); ctx.translate(s.x + s.vx * t * (1 - 0.35 * t / s.life), s.y + s.vy * t * (1 - 0.35 * t / s.life) + 120 * t * t); ctx.rotate(s.a + s.va * t); ctx.scale(1, Math.cos(t * s.va * 1.3) * 0.5 + 0.55); ctx.globalAlpha = Math.min(1, k * 2.2);
     ctx.fillStyle = s.color; ctx.beginPath(); s.shape.forEach((p, i) => i ? ctx.lineTo(p[0] * s.r, p[1] * s.r) : ctx.moveTo(p[0] * s.r, p[1] * s.r)); ctx.closePath(); ctx.fill(); ctx.restore();
   }
   let scrapNo = 0;
-  function tear(x, y, size, color, count, power) {
+  function tear(x: number, y: number, size: number, color: string, count: number, power?: number) {
     for (let i = 0; i < count; i++) {
-      const q = scrapNo++, a = TAU * (i + noise(q)) / count, v = size * (1.6 + 3.2 * noise(q + 9)) * (power || 1), shape = [];
+      const q = scrapNo++, a = TAU * (i + noise(q)) / count, v = size * (1.6 + 3.2 * noise(q + 9)) * (power || 1), shape: Point[] = [];
       for (let k = 0; k < 5; k++) { const b = TAU * k / 5, r = 0.55 + 0.6 * noise(q * 5 + k); shape.push([Math.cos(b) * r, Math.sin(b) * r * 0.75]); }
       fx.scraps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a, va: 14 * (noise(q + 3) - 0.5), r: size * (0.10 + 0.10 * noise(q + 5)), t: 0, life: tune.scrapTime * (0.75 + 0.25 * noise(q + 7)), color: i % 3 ? color : mix(color, '#FFFFFF', 0.55), shape });
     }
     if (fx.scraps.length > 260) fx.scraps.splice(0, fx.scraps.length - 260);
   }
-  const pop = (x, y, s, size, color) => { if (fx.pops.length > 24) fx.pops.shift(); fx.pops.push({ x, y, s, size, color, t: 0 }); };
+  const pop = (x: number, y: number, s: string, size: number, color: string) => { if (fx.pops.length > 24) fx.pops.shift(); fx.pops.push({ x, y, s, size, color, t: 0 }); };
 
   // ---- What the rules told -----------------------------------------------------------------------------
-  function onEvent(e, G) {
+  function onEvent(e: GameEvent, G: State) {
     const scraps = () => Math.round(tune.scraps * (settings.reduced ? 0.5 : 1));
     if (e.type === 'tube') { const was = tube && e.level > 1 ? { tube, layer, holes: fx.holes, U, cx, cy } : null; setTube(G); old = was; fx.nets = []; }
     else if (e.type === 'kill' || e.type === 'burst') {
@@ -383,7 +311,7 @@ function makeLook(canvas, tune, TABLES, settings) {
     else if (e.type === 'sideshot') { fx.recoil = 1; for (const to of e.to) { const r = fx.rays.find(q => q.to === to); if (r) r.t = 0; else fx.rays.push({ to, t: 0 }); } }
     else if (e.type === 'drop') {
       if (e.n >= tune.bigCatch && !settings.reduced) fx.shakeT = tune.shakeTime;
-      if (e.n) { const mid = e.lanes[Math.floor((e.lanes.length - 1) / 2)], p = e.lanes.length % 2 ? middle(mid, 0.16) : (() => { const a = middle(mid, 0.16), b = middle(e.lanes[Math.floor(e.lanes.length / 2)], 0.16); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; })(); const big = textSize(1.5 + Math.min(8, e.n) * 0.16); pop(p[0], p[1], '\u00d7' + e.n, big, INK.thread); pop(p[0], p[1] + big * 0.95, String(e.sum), textSize(1.25), INK.text); }
+      if (e.n) { const mid = e.lanes[Math.floor((e.lanes.length - 1) / 2)], p = e.lanes.length % 2 ? middle(mid, 0.16) : ((): Point => { const a = middle(mid, 0.16), b = middle(e.lanes[Math.floor(e.lanes.length / 2)], 0.16); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; })(); const big = textSize(1.5 + Math.min(8, e.n) * 0.16); pop(p[0], p[1], '\u00d7' + e.n, big, INK.thread); pop(p[0], p[1] + big * 0.95, String(e.sum), textSize(1.25), INK.text); }
     } else if (e.type === 'pin') fx.pinT = 0.15;
     else if (e.type === 'taut') fx.tautT = 0.2;
     else if (e.type === 'dry') fx.dryT = 0.3;
@@ -395,10 +323,10 @@ function makeLook(canvas, tune, TABLES, settings) {
     else if (e.type === 'extra') { const c = craftPlace(); pop(c.x - c.out[0] * U * 0.2, c.y - c.out[1] * U * 0.2, 'EXTRA LIFE', textSize(1.3), INK.craft); fx.lifeT = 0.7; }
   }
   /** Effects move with the fixed step. */
-  function step(G) {
+  function step(G: State | null) {
     const dt = 1 / 60; fx.t += dt;
-    for (let i = 0; i < 2 && ahead.length; i++) sprite(...ahead.pop());
-    for (const k of ['shakeT', 'flash', 'tautT', 'dryT', 'pinT', 'gainT', 'lifeT']) fx[k] = Math.max(0, fx[k] - dt);
+    for (let i = 0; i < 2 && ahead.length; i++) sprite(...ahead.pop()!);
+    for (const k of ['shakeT', 'flash', 'tautT', 'dryT', 'pinT', 'gainT', 'lifeT'] as const) fx[k] = Math.max(0, fx[k] - dt);
     fx.recoil *= 0.72;
     for (const s of fx.scraps) s.t += dt; fx.scraps = fx.scraps.filter(s => s.t < s.life);
     for (const p of fx.pops) p.t += dt; fx.pops = fx.pops.filter(p => p.t < tune.popTime);
@@ -411,11 +339,11 @@ function makeLook(canvas, tune, TABLES, settings) {
       const want = Math.min(3, G.weave[i] - G.nets.reduce((s, n) => s + (n.lanes.includes(i) ? 1 : 0), 0)); if (want !== baked[i] && want >= 0) { baked[i] = want; silk(lg, i, want); }
     }
   }
-  function setTube(G) { tube = G.tube; frameTube(); fx.pos = G.craft.lane; fx.lean = 0; fx.holes = G.holes; fx.rays = []; fx.death = null; baked = []; bakeAll(G.weave); }
+  function setTube(G: State) { tube = G.tube; frameTube(); fx.pos = G.craft.lane; fx.lean = 0; fx.holes = G.holes; fx.rays = []; fx.death = null; baked = []; bakeAll(G.weave); }
 
   // ---- The whole play picture ------------------------------------------------------------------------------
   /** o: { craft: false to leave it out, prompt: a function that draws the prompt } */
-  function play(G, R_, al, o) {
+  function play(G: State, R_: Rules, al: number, o?: { craft?: boolean; prompt?: (() => void) | null }) {
     o = o || {}; const t = fx.t; if (G.mode === 'dying') al = 1; // everything stands still
     ctx.setTransform(R, 0, 0, R, 0, 0);
     ctx.drawImage(layer, 0, 0, W, H);
@@ -450,14 +378,14 @@ function makeLook(canvas, tune, TABLES, settings) {
       for (const e of n.caught) if (!e.burst && e.d > nd) { const q = place(e.lane, e.d, 0, 0); figure(ctx, e.kind, q.x, q.y, q.w, q.a, 0, { hp: e.hp }); bracket(q.x, q.y, q.w * 0.85, q.a); }
       drawNet(n, al);
     }
-    drawRim(G, G.holes);
+    drawRim(G.holes);
     if (G.thread) drawThread(G, lanes, pc);
     for (const r of fx.rays) { // side shots: a steady streak along the rim while they last, sparks at the far end
       const b = middle(r.to, 0), k = Math.min(1, (0.18 - r.t) / 0.07); ctx.lineCap = 'round';
-      for (const pass of [[alpha(INK.shot, 0.25 * k), U * 0.055], [alpha(INK.shot, k), U * 0.02]]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); ctx.moveTo(pc.x, pc.y); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+      for (const pass of [[alpha(INK.shot, 0.25 * k), U * 0.055], [alpha(INK.shot, k), U * 0.02]] as Stroke[]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); ctx.moveTo(pc.x, pc.y); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
     }
     ctx.lineCap = 'round';
-    for (const s of G.shots) { const d = s.pd + (s.d - s.pd) * al, a = middle(s.lane, Math.max(0, d - 0.03)), b = middle(s.lane, d + 0.035), k = persp(d); for (const pass of [[alpha(INK.shot, 0.25), U * 0.05 * k + 3], [INK.shot, U * 0.021 * k + 1.6]]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } }
+    for (const s of G.shots) { const d = s.pd + (s.d - s.pd) * al, a = middle(s.lane, Math.max(0, d - 0.03)), b = middle(s.lane, d + 0.035), k = persp(d); for (const pass of [[alpha(INK.shot, 0.25), U * 0.05 * k + 3], [INK.shot, U * 0.021 * k + 1.6]] as Stroke[]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } }
     if (o.craft !== false && G.mode !== 'over') drawCraft(G, R_, pc, caught.size);
     for (const s of fx.scraps) drawScrap(s, al);
     if (o.prompt) o.prompt(); // above the tube's parts, under the spits
@@ -466,12 +394,12 @@ function makeLook(canvas, tune, TABLES, settings) {
     ctx.restore();
     if (G.mode === 'change' && old && G.switched) drawWipe(G, al);
   }
-  function clampX(x, s, size) { const half = s.length * size * 0.32 + 8; return Math.max(half, Math.min(W - half, x)); }
-  function outlined(s, x, y, size, color) { ctx.font = `800 ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeStyle = 'rgba(8,8,20,0.9)'; ctx.lineWidth = size * 0.28; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
-  function drawCraft(G, R_, c, count) {
+  function clampX(x: number, s: string, size: number) { const half = s.length * size * 0.32 + 8; return Math.max(half, Math.min(W - half, x)); }
+  function outlined(s: string, x: number, y: number, size: number, color: string) { ctx.font = `800 ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeStyle = 'rgba(8,8,20,0.9)'; ctx.lineWidth = size * 0.28; ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
+  function drawCraft(G: State, R_: Rules, c: Place, count: number) {
     const safe = G.safeT > 0, laid = R_.laid(G), rig = () => { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a); };
     if (fx.death) { // broken in two, the cause beside it
-      const k = fx.death.t; c = fx.death.c;
+      const k = fx.death.t; c = fx.death.c!;
       for (const s of [-1, 1]) { rig(); ctx.globalAlpha = Math.max(0, 1 - k / 0.85); ctx.translate(s * (4 + 70 * k), 46 * k * k * (s > 0 ? 1 : 0.5) + 10 * k); ctx.rotate(s * k * 2.1); ctx.beginPath(); ctx.moveTo(0, -c.D); ctx.lineTo(s * 4, -c.D * 0.3); ctx.lineTo(-s * 4, c.D * 0.2); ctx.lineTo(0, c.D); ctx.lineTo(s * c.L, c.D); ctx.lineTo(s * c.L, -c.D); ctx.closePath(); ctx.clip(); shuttle(ctx, c.L, c.D, { nozzle: false }); ctx.restore(); }
       const size = textSize(1.15), w = fx.death.cause.length * size * 0.66 + 26, x = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, c.x - c.out[0] * (U * 0.3 + (Math.abs(c.out[0]) > 0.6 ? w / 3 : 0)))), y = c.y - c.out[1] * U * 0.3;
       plate(x, y, w, size * 2.1); text(fx.death.cause, x, y, size, INK.text, 'center', 800); return;
@@ -489,36 +417,36 @@ function makeLook(canvas, tune, TABLES, settings) {
   // ---- The cloth that wipes one tube away for the next -------------------------------------------------------
   function clothStrip() {
     if (cloth && cloth.H === H && cloth.W === W) return cloth.c;
-    const w = Math.max(190, W * 0.26), c = mk(w * R, H * R), g = c.getContext('2d'); g.scale(R, R);
+    const w = Math.max(190, W * 0.26), c = mk(w * R, H * R), g = c.getContext('2d')!; g.scale(R, R);
     const fringe = 20, a = fringe, b = w - fringe; g.strokeStyle = '#C9B98A'; g.lineWidth = 1.6;
     for (let y = 2; y < H; y += 7) for (const s of [0, 1]) { const x = s ? b : a, k = fringe * (0.6 + 0.4 * noise(y + s)); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (s ? k : -k) * 0.6, y + 2, x + (s ? k : -k), y + 5 * noise(y * 3 + s)); g.stroke(); }
     g.fillStyle = '#1F2650'; g.fillRect(a, 0, b - a, H);
-    const band = (x0, x1, color) => { g.fillStyle = color; g.fillRect(a + (b - a) * x0, 0, (b - a) * (x1 - x0), H); }; band(0, 0.05, '#C9B98A'); band(0.05, 0.075, '#3A2436'); band(0.14, 0.16, '#2A9C90'); band(0.84, 0.86, '#2A9C90'); band(0.925, 0.95, '#3A2436'); band(0.95, 1, '#C9B98A');
+    const band = (x0: number, x1: number, color: string) => { g.fillStyle = color; g.fillRect(a + (b - a) * x0, 0, (b - a) * (x1 - x0), H); }; band(0, 0.05, '#C9B98A'); band(0.05, 0.075, '#3A2436'); band(0.14, 0.16, '#2A9C90'); band(0.84, 0.86, '#2A9C90'); band(0.925, 0.95, '#3A2436'); band(0.95, 1, '#C9B98A');
     const m = (a + b) / 2, hw = (b - a) * 0.3, cell = hw * 1.5;
-    const dia = (x, y, rx, ry, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(x, y - ry); g.lineTo(x + rx, y); g.lineTo(x, y + ry); g.lineTo(x - rx, y); g.closePath(); g.fill(); };
+    const dia = (x: number, y: number, rx: number, ry: number, color: string) => { g.fillStyle = color; g.beginPath(); g.moveTo(x, y - ry); g.lineTo(x + rx, y); g.lineTo(x, y + ry); g.lineTo(x - rx, y); g.closePath(); g.fill(); };
     for (let y = -cell; y < H + cell; y += cell) { dia(m, y, hw, cell / 2, '#2A9C90'); dia(m, y, hw * 0.78, cell * 0.39, '#171C3A'); dia(m, y, hw * 0.55, cell * 0.275, '#C9B98A'); dia(m, y, hw * 0.34, cell * 0.17, '#7A2E4E'); dia(m, y, hw * 0.12, cell * 0.06, '#FFF4D6'); for (const s of [-1, 1]) { dia(m + s * hw, y + cell / 2, hw * 0.24, cell * 0.13, '#7A68B8'); dia(m + s * hw, y + cell / 2, hw * 0.1, cell * 0.055, '#FFF4D6'); } }
     g.globalAlpha = 0.16; g.fillStyle = '#05060E'; for (let y = 0; y < H; y += 3) g.fillRect(a, y, b - a, 1); g.globalAlpha = 0.1; for (let x = a; x < b; x += 3) g.fillRect(x, 0, 1, H); g.globalAlpha = 1;
     const fold = g.createLinearGradient(a, 0, b, 0); [0, 0.14, 0.3, 0.46, 0.62, 0.8, 1].forEach((k, i) => fold.addColorStop(k, i % 2 ? 'rgba(255,230,190,0.10)' : 'rgba(4,4,14,0.42)')); g.fillStyle = fold; g.fillRect(a, 0, b - a, H);
     cloth = { c, W, H }; return c;
   }
-  function drawWipe(G, al) {
+  function drawWipe(G: State, al: number) {
     const k = (G.modeT + al / 60 - tune.changeHold) / tune.wipeTime; if (k >= 1) return;
     const c = clothStrip(), w = c.width / R, e = k * k * (3 - 2 * k), x = -w + (W + w) * e;
-    ctx.save(); ctx.beginPath(); ctx.rect(x + w / 2, 0, W, H); ctx.clip(); ctx.drawImage(old.layer, 0, 0, W, H);
-    const now = { tube, U, cx, cy }; ({ tube, U, cx, cy } = old); for (let i = 0; i < tube.n; i++) if (old.holes[i]) drawHole(i, old.holes); drawRim(G, old.holes); ({ tube, U, cx, cy } = now); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(x + w / 2, 0, W, H); ctx.clip(); ctx.drawImage(old!.layer, 0, 0, W, H);
+    const now = { tube, U, cx, cy }; ({ tube, U, cx, cy } = old!); for (let i = 0; i < tube.n; i++) if (old!.holes[i]) drawHole(i, old!.holes); drawRim(old!.holes); ({ tube, U, cx, cy } = now); ctx.restore();
     const s = ctx.createLinearGradient(x + w - 20, 0, x + w + 46, 0); s.addColorStop(0, 'rgba(0,0,0,0.6)'); s.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = s; ctx.fillRect(x + w - 20, 0, 70, H);
     ctx.drawImage(c, x, 0, w, H);
   }
 
   /** Fit the window. o: { touch: the touch layout, pad: the safe area's insets }. */
-  function fit(w, h, ratio, G, o) {
+  function fit(w: number, h: number, ratio: number, G: State | undefined, o?: { touch?: boolean; pad?: Pad }) {
     touch = !!(o && o.touch); if (o && o.pad) pad = o.pad;
     W = w; H = h; R = Math.min(2, ratio || 1); canvas.width = Math.round(W * R); canvas.height = Math.round(H * R); canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     if (G) tube = G.tube; frameTube(); old = null; cloth = null; plan(); fx.scraps = []; fx.pops = [];
-    if (G) { const pos = fx.pos, death = fx.death; setTube(G); fx.pos = pos; if (death) fx.death = Object.assign(death, { c: craftPlace() }); if (G.switched || G.mode !== 'change') clothStrip(); }
+    if (G) { const pos = fx.pos, death = fx.death as Death | null; setTube(G); fx.pos = pos; if (death) fx.death = Object.assign(death, { c: craftPlace() }); if (G.switched || G.mode !== 'change') clothStrip(); }
   }
   return { ctx, INK, fit, warm: () => { clothStrip(); }, setTube, step, onEvent, play, text, textWidth, textSize, plate, outlined, figure, shuttle, spark, craftPlace, middle, edge, mix, alpha, mk, ease,
-    tubeBox, get pad() { return pad; }, get W() { return W; }, get H() { return H; }, get U() { return U; }, get R() { return R; }, get cx() { return cx; }, get cy() { return cy; }, get fx() { return fx; }, kinds: Object.keys(figures) };
+    tubeBox, get pad() { return pad; }, get W() { return W; }, get H() { return H; }, get U() { return U; }, get R() { return R; }, get cx() { return cx; }, get cy() { return cy; }, get fx() { return fx; }, kinds: Object.keys(figures) as KindId[] };
 }
-root.makeLook = makeLook;
-})(window);
+
+export type Look = ReturnType<typeof makeLook>;

@@ -58,3 +58,12 @@ Look and effects (10)
 - `rimWarn`: holes left before the collapse
 - `litSize`: a lacewing lighting up, times its size
 - `holeLong`: a hole's tears where V is far off the cloth (River)
+
+## The tables (`data/tables.json`)
+
+- `tubes` (design/numbers.md section 2): the list is the shape. `v`: the vanishing point. `start`: the craft's first lane.
+- `kinds` (section 6): `climb` depths a second (times f), `gnaw` seconds (over f), `note`: the pluck of its kill.
+  `brain`: the routine in `src/game/rules.ts`; the rest of a line is that routine's own numbers (a lacewing's
+  `light` and `rest` are over f).
+- `levels` (section 8): `place`: groups (from 0) with a fixed first lane, counted from the craft's lane at that moment.
+- `lateFrom`, `lateCycle`, `lateGroups`: level L > 10 takes the groups of level `lateFrom + ((k - 1) mod lateCycle)`.

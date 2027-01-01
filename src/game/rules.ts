@@ -1,63 +1,23 @@
-// PROTOTYPE - NOT FOR PRODUCTION
-// Question: Is "shoot it now, or let it climb and net it with others?" still a real choice after ten minutes?
-// Date: 2027-01-01
-//
-// Hollow Loom, the rules. No canvas, DOM, sound, clock or Math.random in this file: the state
+// Hollow Loom, the rules. No canvas, DOM, sound, clock or Math.random in this folder: the state
 // moves only through step(G, cmd), one fixed step of 1/60 s, and all chance comes from the seed.
-// It is meant to be moved to TypeScript, tested and played by simulated players as it is.
 //
-//   const R = makeRules(tune, TABLES);     // tune.<name> gives a number, TABLES the lists
+//   const R = makeRules(tune, tables);     // tune.<name> gives a number, tables the lists
 //   const G = R.create(seed);              // a new run, level 1
 //   const events = R.step(G, cmd);         // what happened in that step, for pictures and sound
-//
-// cmd, every part optional:
-//   dir, fresh   -1, 0 or 1 along the rising index, held on the keys; fresh: this is a new press
-//   target       the lane a pointer asks for, or -1
-//   slide        lanes the thumb moved in this step (a fraction); slideEnd: the thumb lifted, whole
-//                lanes still owed are paid at once; slideClear: forget them (focus lost)
-//   fire         held
-//   net          what the net's button did, in order: 'down', 'up' (button or key), 'tap', 'lift'
-//                (thumb), 'let' (focus lost or paused: let go without dropping)
-(function (root) {
-'use strict';
-const DT = 1 / 60, EPS = 1e-9;
+import { Geo } from './geo';
+import { levelSpec as specOf, members } from './levels';
+import type { Brain, Cause, Command, Craft, Enemy, EventData, EventType, GameEvent, Kind, KindId, NetAct, Shot, State, Tables, Tune } from './types';
 
-/** Tube geometry in shape units, screen y down. Shared by the rules, the input and the drawing. */
-const Geo = {
-  /** A level's tube: points, lanes, V and start, mirrored when asked. */
-  tube(table, index, mirrored) {
-    const t = table[index];
-    let pts = t.pts.split(' ').map(p => p.split(',').map(Number)), v = t.v.slice(), start = t.start;
-    const n = t.closed ? pts.length : pts.length - 1;
-    if (mirrored) {
-      pts = pts.map(p => [-p[0], p[1]]).reverse(); v[0] = -v[0];
-      start = t.closed ? (n - 2 - start + n) % n : n - 1 - start;
-    }
-    const mids = [], tangents = [], widths = [];
-    for (let i = 0; i < n; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length], w = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      mids.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); widths.push(w);
-      tangents.push([(b[0] - a[0]) / w, (b[1] - a[1]) / w]);
-    }
-    return { index, name: t.name, mirrored, closed: t.closed, n, pts, v, start, mids, tangents, widths };
-  },
-  /** Lane i + k, or -1 past the end of an open rim. */
-  lane(tube, i) { return tube.closed ? ((i % tube.n) + tube.n) % tube.n : i >= 0 && i < tube.n ? i : -1; },
-  /** Signed lanes from a to b by the shorter way; 0.5-turn ties come back positive with tie true. */
-  delta(tube, a, b) {
-    let d = b - a;
-    if (!tube.closed) return { d, tie: false };
-    d = ((d % tube.n) + tube.n) % tube.n;
-    if (d * 2 > tube.n) d -= tube.n;
-    return { d, tie: d * 2 === tube.n };
-  },
-};
+/** One step, in seconds. */
+export const DT = 1 / 60;
+const EPS = 1e-9;
 
-function makeRules(tune, TABLES) {
-  let ev = []; // this step's events
-  const emit = (type, more) => { ev.push(Object.assign({ type }, more)); };
+/** The rules over one set of numbers and tables. */
+export function makeRules(tune: Tune, TABLES: Tables) {
+  let ev: GameEvent[] = []; // this step's events
+  const emit = <T extends EventType>(type: T, more: EventData[T]) => { ev.push(Object.assign({ type }, more) as unknown as GameEvent); };
 
-  function rng(G) { // mulberry32
+  function rng(G: State) { // mulberry32
     G.rng = (G.rng + 0x6D2B79F5) | 0;
     let t = Math.imul(G.rng ^ (G.rng >>> 15), G.rng | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -65,26 +25,9 @@ function makeRules(tune, TABLES) {
   }
 
   // ---- Levels ---------------------------------------------------------------------------
-  /** Everything a level number decides (section 8). */
-  function levelSpec(L) {
-    const ten = TABLES.levels, row = (L - 1) % TABLES.tubes.length;
-    const mirrored = Math.floor((L - 1) / TABLES.tubes.length) % 2 === 1;
-    if (L <= ten.length) {
-      const t = ten[L - 1];
-      return { tube: row, mirrored: false, f: t.f, gap: t.gap, spits: t.spits, groups: t.groups.split(' '), place: t.place || {} };
-    }
-    const k = L - ten.length, last = ten[ten.length - 1], extra = TABLES.lateGroups.split(' ');
-    const groups = ten[TABLES.lateFrom - 1 + ((k - 1) % TABLES.lateCycle)].groups.split(' ');
-    for (let i = 0; i < Math.min(k, tune.lateGroupsMax); i++) groups.push(extra[i % extra.length]);
-    return {
-      tube: row, mirrored, groups, place: {},
-      f: Math.min(tune.lateSpeedMax, last.f + tune.lateSpeedStep * k),
-      gap: Math.max(tune.lateGapMin, last.gap - tune.lateGapStep * k),
-      spits: Math.min(tune.lateSpitsMax, last.spits + Math.floor(k / tune.lateSpitsEvery)),
-    };
-  }
+  const levelSpec = (L: number) => specOf(tune, TABLES, L);
 
-  function loadLevel(G, L) {
+  function loadLevel(G: State, L: number) {
     const s = levelSpec(L);
     G.level = L; G.spec = s; G.tube = Geo.tube(TABLES.tubes, s.tube, s.mirrored);
     G.holes = new Array(G.tube.n).fill(false); G.weave = new Array(G.tube.n).fill(0);
@@ -96,38 +39,38 @@ function makeRules(tune, TABLES) {
   }
 
   /** A new run. */
-  function create(seed) {
+  function create(seed: number): State {
     ev = [];
     const G = {
       seed, rng: seed | 0, t: 0, mode: 'play', modeT: 0, cause: '', level: 0, score: 0, lives: tune.lives, nextExtra: tune.extraFirst,
-      spool: 0, thread: null, craft: { lane: 0 }, gunT: 0, safeT: 0, nets: [], nextId: 1, bonus: 0, hopDir: 0,
+      spool: 0, thread: null, craft: { lane: 0 } as Craft, gunT: 0, safeT: 0, nets: [], nextId: 1, bonus: 0, hopDir: 0,
       biggest: 0, moves: 0, gunKills: 0, netCatches: 0,
-    };
+    } as Partial<State> as State; // loadLevel fills the rest
     loadLevel(G, 1);
     return G;
   }
 
   // ---- Small questions ------------------------------------------------------------------
-  const laid = G => G.thread ? Math.abs(G.thread.off) + 1 : 0;
+  const laid = (G: State) => G.thread ? Math.abs(G.thread.off) + 1 : 0;
   /** Lanes the thread covers, from the pin to the craft. */
-  function threadLanes(G) {
-    const out = [], th = G.thread;
+  function threadLanes(G: State) {
+    const out: number[] = [], th = G.thread;
     if (th) for (let k = 0, s = Math.sign(th.off); k <= Math.abs(th.off); k++) out.push(Geo.lane(G.tube, th.pin + s * k));
     return out;
   }
-  const landedAt = (G, lane, not) => G.enemies.find(e => e !== not && e.landed && e.lane === lane);
-  const free = (G, lane, not) => lane >= 0 && !G.holes[lane] && !landedAt(G, lane, not);
-  const holeCount = G => G.holes.reduce((s, h) => s + (h ? 1 : 0), 0);
-  const holesMax = G => Math.ceil(G.tube.n * tune.collapsePart);
+  const landedAt = (G: State, lane: number, not?: Enemy) => G.enemies.find(e => e !== not && e.landed && e.lane === lane);
+  const free = (G: State, lane: number, not?: Enemy) => lane >= 0 && !G.holes[lane] && !landedAt(G, lane, not);
+  const holeCount = (G: State) => G.holes.reduce((s, h) => s + (h ? 1 : 0), 0);
+  const holesMax = (G: State) => Math.ceil(G.tube.n * tune.collapsePart);
   /** Nearest lane that passes ok, from a lane; firstDir is looked at first on a tie. Signed lanes, 0 for none. */
-  function nearest(G, from, ok, firstDir) {
+  function nearest(G: State, from: number, ok: (lane: number) => boolean, firstDir: number) {
     for (let k = 1; k < G.tube.n; k++) {
       for (const s of [firstDir || 1, -(firstDir || 1)]) { const l = Geo.lane(G.tube, from + s * k); if (l >= 0 && ok(l)) return s * k; }
     }
     return 0;
   }
 
-  function addScore(G, v) {
+  function addScore(G: State, v: number) {
     G.score += v;
     while (G.score >= G.nextExtra) {
       if (G.lives < tune.livesMax) { G.lives++; emit('extra', {}); }
@@ -136,23 +79,23 @@ function makeRules(tune, TABLES) {
   }
 
   // ---- Lives (7) ------------------------------------------------------------------------
-  function hopOffHole(G, firstDir) {
+  function hopOffHole(G: State, firstDir: number) {
     if (!G.holes[G.craft.lane]) return;
     const k = nearest(G, G.craft.lane, l => free(G, l), firstDir);
     if (k) G.craft.lane = Geo.lane(G.tube, G.craft.lane + k);
   }
-  function loseThread(G) { // all its lengths with it; gives the pin's way
+  function loseThread(G: State) { // all its lengths with it; gives the pin's way
     const way = G.thread ? -Math.sign(G.thread.off) : 0;
     G.thread = null; G.craft.tautDir = 0;
     return way;
   }
-  function loseLife(G, cause) {
+  function loseLife(G: State, cause: Cause) {
     G.lives--; G.hopDir = loseThread(G); G.cause = cause; G.mode = 'dying'; G.modeT = 0;
     if (holeCount(G) >= holesMax(G)) { G.collapsed = true; G.holes.fill(false); }
     G.spits = [];
     emit('death', { cause, lane: G.craft.lane });
   }
-  function backFromDeath(G) {
+  function backFromDeath(G: State) {
     if (G.lives <= 0) { G.mode = 'over'; G.modeT = 0; emit('over', {}); return; }
     G.mode = 'play'; G.modeT = 0; G.safeT = tune.safeTime; G.spool = Math.max(G.spool, tune.spoolStart);
     hopOffHole(G, G.hopDir);
@@ -163,7 +106,7 @@ function makeRules(tune, TABLES) {
 
   // ---- 1: craft and thread (3, 5) ----------------------------------------------------------
   /** One lane that way, thread rules and all. True when the craft moved. */
-  function moveCraft(G, dir) {
+  function moveCraft(G: State, dir: number) {
     const c = G.craft, th = G.thread;
     let to = Geo.lane(G.tube, c.lane + dir);
     if (!th) for (let k = 2; to >= 0 && G.holes[to] && k <= G.tube.n; k++) to = Geo.lane(G.tube, c.lane + dir * k);
@@ -182,7 +125,7 @@ function makeRules(tune, TABLES) {
     return true;
   }
   /** The way to a pointer's lane: -1, 0 or 1. */
-  function wayTo(G, target) {
+  function wayTo(G: State, target: number) {
     const c = G.craft, th = G.thread;
     if (target < 0 || target >= G.tube.n) return 0;
     if (!th && G.holes[target]) {
@@ -195,7 +138,7 @@ function makeRules(tune, TABLES) {
     const way = Geo.delta(G.tube, c.lane, target);
     return way.tie ? c.lastDir || 1 : Math.sign(way.d);
   }
-  function steer(G, cmd) {
+  function steer(G: State, cmd: Command) {
     const c = G.craft;
     if (c.cool > 0) c.cool--;
     if (cmd.slideClear) c.slide = c.stopped = 0;
@@ -215,18 +158,18 @@ function makeRules(tune, TABLES) {
     if (Math.abs(c.slide) >= 1) {
       const d = Math.sign(c.slide);
       if (moveCraft(G, d)) { c.slide -= d; c.cool = tune.pointerSteps; c.stopped = 0; } else { c.slide = 0; c.stopped = d; }
-    } else if (cmd.target >= 0) {
+    } else if (cmd.target !== undefined && cmd.target >= 0) {
       const d = wayTo(G, cmd.target);
       if (d && moveCraft(G, d)) c.cool = tune.pointerSteps;
       else if (!d) c.tautDir = 0;
     }
   }
-  function pin(G, held) {
+  function pin(G: State, held: boolean) {
     if (G.spool < 1) { emit('dry', {}); return; }
     G.spool--; G.thread = { pin: G.craft.lane, off: 0, held, t: 0 };
     emit('pin', { lane: G.craft.lane });
   }
-  function drop(G) {
+  function drop(G: State) {
     const lanes = threadLanes(G), caught = G.enemies.filter(e => !e.landed && lanes.includes(e.lane));
     const n = caught.length, mult = Math.min(n, tune.netMultMax);
     const sum = caught.reduce((s, e) => s + TABLES.kinds[e.kind].points * mult, 0);
@@ -242,7 +185,7 @@ function makeRules(tune, TABLES) {
     addScore(G, sum);
   }
   /** One press or release of the net's button. */
-  function netButton(G, what) {
+  function netButton(G: State, what: NetAct) {
     const th = G.thread;
     if (what === 'down') { if (th) drop(G); else pin(G, true); }
     else if (what === 'up') { if (th && th.held) { if (laid(G) >= tune.netMin) drop(G); else th.held = false; } }
@@ -252,13 +195,13 @@ function makeRules(tune, TABLES) {
   }
 
   // ---- 2, 3: gun and shots (4) -------------------------------------------------------------
-  function kill(G, e, side) {
+  function kill(G: State, e: Enemy, side: boolean) {
     G.enemies.splice(G.enemies.indexOf(e), 1); G.gunKills++;
     if (G.spool + laid(G) < tune.spoolMax) G.spool = Math.min(tune.spoolMax - laid(G), G.spool + tune.spoolPerKill);
     emit('kill', { kind: e.kind, lane: e.lane, d: e.d, points: TABLES.kinds[e.kind].points, side });
     addScore(G, TABLES.kinds[e.kind].points);
   }
-  function sideTarget(G, dir) { // the landed enemy in the next intact lane that way
+  function sideTarget(G: State, dir: number): Enemy | null { // the landed enemy in the next intact lane that way
     for (let k = 1; k < G.tube.n; k++) {
       const l = Geo.lane(G.tube, G.craft.lane + dir * k);
       if (l < 0 || l === G.craft.lane) return null;
@@ -266,10 +209,10 @@ function makeRules(tune, TABLES) {
     }
     return null;
   }
-  function gun(G, cmd) {
+  function gun(G: State, cmd: Command) {
     G.gunT = Math.max(0, G.gunT - DT);
     if (!cmd.fire || G.thread || G.gunT > EPS) return;
-    const sides = [sideTarget(G, -1), sideTarget(G, 1)].filter((e, i, all) => e && all.indexOf(e) === i);
+    const sides = [sideTarget(G, -1), sideTarget(G, 1)].filter((e, i, all): e is Enemy => !!e && all.indexOf(e) === i);
     if (sides.length) {
       G.gunT = tune.shotEvery;
       emit('sideshot', { lane: G.craft.lane, to: sides.map(e => e.lane) });
@@ -280,10 +223,10 @@ function makeRules(tune, TABLES) {
       emit('shot', { lane: G.craft.lane });
     }
   }
-  function moveShots(G) {
+  function moveShots(G: State) {
     for (const s of G.shots) {
       s.pd = s.d; s.d += tune.shotSpeed * DT;
-      let first = null;
+      let first: Enemy | null = null;
       for (const e of G.enemies) {
         if (e.landed || e.lane !== s.lane || e.d < s.pd - tune.shotReach || e.d > s.d + tune.shotReach) continue;
         if (!first || e.d < first.d) first = e;
@@ -293,22 +236,22 @@ function makeRules(tune, TABLES) {
         const K = TABLES.kinds[first.kind];
         if (first.hp <= 0) kill(G, first, false);
         else {
-          if (K.push) first.d = Math.max(first.d, Math.min(K.pushMax, first.d + K.push));
+          if (K.push) first.d = Math.max(first.d, Math.min(K.pushMax!, first.d + K.push));
           emit('hit', { kind: first.kind, lane: first.lane, d: first.d });
         }
       } else if (s.d >= 1) s.gone = true;
     }
-    G.shots = G.shots.filter(s => !s.gone);
+    G.shots = G.shots.filter((s: Shot) => !s.gone);
   }
 
   // ---- 4: enemies (6) ------------------------------------------------------------------------
-  function sidestep(G, e, dir, time) { // it belongs to the new lane at once; the slide is only drawn
+  function sidestep(G: State, e: Enemy, dir: number, time: number) { // it belongs to the new lane at once; the slide is only drawn
     const to = Geo.lane(G.tube, e.lane + dir);
     if (to < 0) return;
     e.lane = to; e.slideDir = dir; e.slideT = time; e.slideFor = time;
   }
   /** What each kind does by itself, before it climbs. True: it does not climb in this step. */
-  const brains = {
+  const brains: Record<Brain, (G: State, e: Enemy, K: Required<Kind>) => boolean> = {
     climb() { return false; },
     hover(G, e, K) { // lacewing: lights up, spits, steps toward the craft, rests; then climbs on
       if (e.round >= K.rounds || (e.phase === '' && e.d > K.hoverAt)) return false;
@@ -335,7 +278,7 @@ function makeRules(tune, TABLES) {
       if (e.readyT > EPS || !G.shots.some(s => s.lane === e.lane && s.d < e.d && e.d - s.d <= K.sees)) return false;
       const to = Geo.delta(G.tube, e.lane, G.craft.lane).d;
       const way = to ? -Math.sign(to) : rng(G) < 0.5 ? -1 : 1;
-      const ok = s => { const l = Geo.lane(G.tube, e.lane + s); return l >= 0 && (e.d > tune.noRoomAt || free(G, l)); };
+      const ok = (s: number) => { const l = Geo.lane(G.tube, e.lane + s); return l >= 0 && (e.d > tune.noRoomAt || free(G, l)); };
       const dir = ok(way) ? way : ok(-way) ? -way : 0;
       if (!dir) return false;
       sidestep(G, e, dir, K.sidestep); e.readyT = K.ready;
@@ -343,17 +286,17 @@ function makeRules(tune, TABLES) {
       return true;
     },
   };
-  function land(G, e) {
+  function land(G: State, e: Enemy) {
     const K = TABLES.kinds[e.kind];
     Object.assign(e, { d: 0, landed: true, gnawT: 0, gnawFor: K.gnaw / G.spec.f });
     emit('land', { kind: e.kind, lane: e.lane });
   }
-  function cut(G, lane) {
+  function cut(G: State, lane: number) {
     emit('cut', { lanes: threadLanes(G), lane });
     hopOffHole(G, loseThread(G));
   }
   /** An enemy at d = 0. */
-  function arrive(G, e) {
+  function arrive(G: State, e: Enemy) {
     if (e.lane === G.craft.lane) {
       G.enemies.splice(G.enemies.indexOf(e), 1);
       if (G.safeT > 0) { emit('bounce', { kind: e.kind, lane: e.lane }); return; }
@@ -365,7 +308,9 @@ function makeRules(tune, TABLES) {
     land(G, e);
     if (threaded) cut(G, e.lane);
   }
-  function moveEnemies(G) {
+  /** Asked through a call: a life lost inside the loop changes the mode. */
+  const playing = (G: State) => G.mode === 'play';
+  function moveEnemies(G: State) {
     for (const e of G.enemies.slice()) {
       const K = TABLES.kinds[e.kind];
       e.pd = e.d;
@@ -379,19 +324,19 @@ function makeRules(tune, TABLES) {
         }
         continue;
       }
-      if (brains[K.brain](G, e, K)) continue;
+      if (brains[K.brain](G, e, K as Required<Kind>)) continue;
       if (e.d <= tune.noRoomAt && !free(G, e.lane, e)) { // no room
         const k = nearest(G, e.lane, l => free(G, l, e), -Math.sign(Geo.delta(G.tube, e.lane, G.craft.lane).d));
         if (k) sidestep(G, e, Math.sign(k), tune.noRoomStep);
         continue;
       }
       e.d -= K.climb * G.spec.f * DT;
-      if (e.d <= 0) { e.d = 0; arrive(G, e); if (G.mode !== 'play') return; }
+      if (e.d <= 0) { e.d = 0; arrive(G, e); if (!playing(G)) return; }
     }
   }
 
   // ---- 5: spits ------------------------------------------------------------------------------
-  function moveSpits(G) {
+  function moveSpits(G: State) {
     const v = tune.spitSpeed * (1 + G.spec.f) / 2 * DT;
     for (const s of G.spits.slice()) {
       s.pd = s.d; s.d -= v;
@@ -404,18 +349,18 @@ function makeRules(tune, TABLES) {
   }
 
   // ---- 6: spawns (8) ---------------------------------------------------------------------------
-  function spawn(G, kind, lane) {
+  function spawn(G: State, kind: KindId, lane: number) {
     const K = TABLES.kinds[kind];
     G.enemies.push({ id: G.nextId++, kind, lane, d: 1, pd: 1, hp: K.hits, landed: false, slideT: 0, slideFor: 1, slideDir: 0,
       phase: '', phaseT: 0, phaseFor: 1, round: 0, readyT: 0, gnawT: 0, gnawFor: 1 });
     emit('spawn', { kind, lane });
   }
-  function startGroup(G) {
+  function startGroup(G: State) {
     const i = G.nextGroup++, token = G.spec.groups[i], n = G.tube.n;
-    let first;
+    let first: number;
     if (G.spec.place[i] !== undefined) first = Geo.lane(G.tube, G.craft.lane + G.spec.place[i]);
     else {
-      const fits = [];
+      const fits: number[] = [];
       for (let l = 0; l < (G.tube.closed ? n : n - token.length + 1); l++) fits.push(l);
       const apart = fits.filter(l => G.lastFirst < 0 || Math.abs(Geo.delta(G.tube, G.lastFirst, l).d) >= tune.groupApart);
       const from = apart.length ? apart : fits;
@@ -423,10 +368,11 @@ function makeRules(tune, TABLES) {
     }
     G.lastFirst = first; G.groupT = 0; G.emptyT = 0;
     if (token.length >= 3) G.trioSeen = true;
-    for (let k = 0; k < token.length; k++) G.pending.push({ kind: token[k], lane: Geo.lane(G.tube, first + k), t: k * tune.memberEvery });
+    const kinds = members(token);
+    for (let k = 0; k < token.length; k++) G.pending.push({ kind: kinds[k], lane: Geo.lane(G.tube, first + k), t: k * tune.memberEvery });
     emit('group', { token, first });
   }
-  function spawns(G) {
+  function spawns(G: State) {
     G.levelT += DT; G.groupT += DT;
     G.emptyT = G.enemies.length + G.pending.length ? 0 : G.emptyT + DT;
     if (G.nextGroup < G.spec.groups.length && G.enemies.length + G.pending.length < tune.crowd) {
@@ -438,7 +384,7 @@ function makeRules(tune, TABLES) {
   }
 
   // ---- 7: rim collapse and level end -------------------------------------------------------------
-  function checkEnd(G) {
+  function checkEnd(G: State) {
     if (G.nextGroup < G.spec.groups.length || G.pending.length || G.enemies.length) return;
     if (G.thread) { G.spool += laid(G); G.thread = null; }
     G.mode = 'change'; G.modeT = 0; G.switched = false; G.spits = [];
@@ -447,7 +393,7 @@ function makeRules(tune, TABLES) {
     if (G.bonus) addScore(G, G.bonus);
   }
 
-  function fallNets(G) { // the catch is settled already: this only tells when the falling net passes each one
+  function fallNets(G: State) { // the catch is settled already: this only tells when the falling net passes each one
     for (const n of G.nets) {
       n.t += DT; n.d = Math.min(1, n.t / tune.netFall);
       for (const e of n.caught) if (!e.burst && e.d <= n.d) { e.burst = true; emit('burst', { kind: e.kind, lane: e.lane, d: e.d }); }
@@ -456,8 +402,8 @@ function makeRules(tune, TABLES) {
   }
 
   /** One fixed step. Gives what happened in it. */
-  function step(G, cmd) {
-    ev = []; cmd = cmd || {};
+  function step(G: State, cmd: Command = {}): GameEvent[] {
+    ev = [];
     G.t += DT;
     if (G.mode === 'over') { G.modeT += DT; return ev; }
     if (G.mode === 'dying') { G.modeT += DT; if (G.modeT >= tune.deathTime - EPS) backFromDeath(G); return ev; }
@@ -470,14 +416,14 @@ function makeRules(tune, TABLES) {
     }
     G.safeT = Math.max(0, G.safeT - DT); if (G.safeT < EPS) G.safeT = 0;
     if (G.thread) G.thread.t += DT;
-    const net = (cmd.net || []).slice();
-    if (!G.thread && net.length && (net[0] === 'down' || net[0] === 'tap')) netButton(G, net.shift()); // pin, then stretch, then drop
+    const net: NetAct[] = (cmd.net || []).slice();
+    if (!G.thread && net.length && (net[0] === 'down' || net[0] === 'tap')) netButton(G, net.shift()!); // pin, then stretch, then drop
     steer(G, cmd);
     for (const what of net) netButton(G, what);
     gun(G, cmd);
     moveShots(G);
-    moveEnemies(G); if (G.mode !== 'play') return ev;
-    moveSpits(G); if (G.mode !== 'play') return ev;
+    moveEnemies(G); if (!playing(G)) return ev;
+    moveSpits(G); if (!playing(G)) return ev;
     spawns(G);
     if (holeCount(G) >= holesMax(G)) { loseLife(G, 'THE RIM GAVE WAY'); return ev; }
     checkEnd(G);
@@ -486,8 +432,7 @@ function makeRules(tune, TABLES) {
 
   return { create, step, levelSpec, loadLevel, threadLanes, landedAt, holeCount, holesMax, laid, DT,
     /** The lanes' enemies a drop would catch now. */
-    wouldCatch: G => { const l = threadLanes(G); return l.length ? G.enemies.filter(e => !e.landed && l.includes(e.lane)) : []; } };
+    wouldCatch: (G: State) => { const l = threadLanes(G); return l.length ? G.enemies.filter(e => !e.landed && l.includes(e.lane)) : []; } };
 }
 
-root.Geo = Geo; root.makeRules = makeRules;
-})(typeof window === 'undefined' ? globalThis : window);
+export type Rules = ReturnType<typeof makeRules>;
