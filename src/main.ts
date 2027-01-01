@@ -1,5 +1,6 @@
 // The page: takes the events, runs the fixed step, turns the rules' events into sounds and prompts,
 // fits the window, and installs the hook a check drives the game by.
+import { makeAwake } from './awake';
 import { TABLES, tune } from './config';
 import type { Command, GameEvent, KindId, State } from './game/types';
 import { clock, install, manual, params, type GameHook } from './hook';
@@ -50,8 +51,9 @@ let last = 0, acc = 0;
 function tick(): void {
   const t = clock.now(); acc += Math.min(t - last, 0.25); last = t; // a stall never fast-forwards the game
   while (acc >= STEP) { step(); acc -= STEP; }
-  drawFrame(acc / STEP);
+  awake.want(app.scene === 'play'); drawFrame(acc / STEP);
 }
+const awake = makeAwake(navigator as Parameters<typeof makeAwake>[0]);
 function frame(): void { tick(); requestAnimationFrame(frame); }
 // A headless browser on a time budget runs timers but almost no animation frames: a timer ticks
 // when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
