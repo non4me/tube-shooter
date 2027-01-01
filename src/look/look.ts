@@ -128,24 +128,35 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
    * The room and the cloth. Where V has moved, each lane's piece of the layer is drawn through one affine transform: a
    * point of a lane is V (1 - s) + p s, and s falls evenly from the rim to V, so moving V shears the lane and nothing more.
    */
-  function backdrop() { ctx.drawImage(room && swayed && (sway[0] || sway[1]) ? swayed : layer, 0, 0, W, H); }
-  let swayed: HTMLCanvasElement | null = null, swayAge = 0;
-  /** The swayed cloth is drawn anew every third picture: V goes a quarter of a pixel a frame, and all else waits for the cloth. */
+  function backdrop() { const c = room && swayed && (sway[0] || sway[1]) ? swayed : layer; ctx.drawImage(c, 0, 0, c.width / R, c.height / R); } // pixel for pixel: never scaled
+  let swayed: HTMLCanvasElement | null = null, back: HTMLCanvasElement | null = null, swayAge = 0, swayTo: Point = [0, 0];
+  /**
+   * The swayed cloth is drawn anew over three to six pictures, a few lanes in each, on a canvas nobody sees; then the two change
+   * places. V goes a quarter of a pixel a frame, and all else waits for the cloth. So no picture pays for the whole of it.
+   */
   function swing(G: State, al: number) {
     const to = swayNow(G, al); if (!to[0] && !to[1]) { sway = to; swayAge = 0; return; }
-    if (swayAge++ % tune.swayEvery && swayed && (sway[0] || sway[1])) return;
-    sway = to; if (!swayed || swayed.width !== layer.width || swayed.height !== layer.height) swayed = mk(layer.width, layer.height);
-    const ctx = swayed.getContext('2d')!; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(room!, 0, 0); ctx.scale(R, R); farEnd(ctx);
+    const parts = Math.max(tune.swayEvery, Math.min(tune.swayEveryMax, Math.round(tune.swayStep / (U * tune.swayU * TAU / tune.swayTime / 60)))); // the smaller the tube, the less V moves in a picture
+    const part = swayAge++ % parts, shown = sway; if (!part) swayTo = to;
+    if (!back || back.width !== layer.width || back.height !== layer.height) { back = mk(layer.width, layer.height); back.getContext('2d')!.drawImage(room!, 0, 0); }
+    sway = swayTo; const ctx = back.getContext('2d')!; ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (!part) { // only the cloth's own box changes
+      const b = shapeBox(tube), m = tune.swayU * 2, x = Math.max(0, Math.floor((cx + U * (b.x0 - m)) * R)), y = Math.max(0, Math.floor((cy + U * (b.y0 - m)) * R)), w = Math.min(back.width, Math.ceil((cx + U * (b.x1 + m)) * R)) - x, h = Math.min(back.height, Math.ceil((cy + U * (b.y1 + m)) * R)) - y;
+      ctx.drawImage(room!, x, y, w, h, x, y, w, h);
+    }
+    ctx.scale(R, R); if (!part) farEnd(ctx);
     const dx = U * sway[0], dy = U * sway[1], V: Point = [cx + U * tube.v[0], cy + U * tube.v[1]];
-    for (let i = 0; i < tube.n; i++) {
+    for (let i = Math.floor(tube.n * part / parts); i < Math.floor(tube.n * (part + 1) / parts); i++) {
       const a = edge(i, 0), b = edge(i + 1, 0), t = tube.tangents[i]; let nx = -t[1], ny = t[0], h = (V[0] - a[0]) * nx + (V[1] - a[1]) * ny; if (h < 0) { nx = -nx; ny = -ny; h = -h; }
       let c: Point[] = []; still(() => { c = [a, b, edge(i, 1), edge(i + 1, 1)]; });
       const x0 = Math.max(0, Math.floor(Math.min(...c.map(p => p[0])) - 3)), y0 = Math.max(0, Math.floor(Math.min(...c.map(p => p[1])) - 3)), w = Math.min(W, Math.max(...c.map(p => p[0])) + 3) - x0, l = Math.min(H, Math.max(...c.map(p => p[1])) + 3) - y0, k = (a[0] * nx + a[1] * ny) / h;
       ctx.save(); ctx.beginPath(); lanePath(ctx, i, 0, 1); ctx.clip(); ctx.transform(1 + dx * nx / h, dy * nx / h, dx * ny / h, 1 + dy * ny / h, -dx * k, -dy * k);
       ctx.drawImage(layer, x0 * R, y0 * R, w * R, l * R, x0, y0, w, l); ctx.restore();
     }
+    if (part < parts - 1) { sway = shown; return; }
     ctx.strokeStyle = INK.line; ctx.lineWidth = 2; ctx.beginPath(); // over the seams
     for (let j = 0; j < tube.pts.length; j++) { const p = edge(j, 0), q = edge(j, 1); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); } ctx.stroke();
+    [swayed, back] = [back, swayed];
   }
   /** Where V is on its circle: later levels only, and never with reduced flashing. */
   function swayNow(G: State, al: number): Point {
@@ -355,7 +366,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
   // ---- What the rules told -----------------------------------------------------------------------------
   function onEvent(e: GameEvent, G: State) {
     const scraps = () => Math.round(tune.scraps * (settings.reduced ? 0.5 : 1));
-    if (e.type === 'tube') { const was = tube && e.level > 1 ? { tube, layer, room, swayed, sway, holes: fx.holes, U, cx, cy } : null; swayed = null; setTube(G); old = was; fx.nets = []; }
+    if (e.type === 'tube') { const was = tube && e.level > 1 ? { tube, layer, room, swayed, sway, holes: fx.holes, U, cx, cy } : null; swayed = back = null; setTube(G); old = was; fx.nets = []; }
     else if (e.type === 'kill' || e.type === 'burst') {
       const p = middle(e.lane, e.d), w = bodyAt(e.lane, e.d), c = TABLES.kinds[e.kind].color; tear(p[0], p[1], Math.max(18, w), c, scraps());
       if (e.type === 'kill') { pop(p[0], p[1], String(e.points), textSize(1), mix(c, '#FFFFFF', 0.4)); fx.gainT = 0.2; }
@@ -407,7 +418,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
   function play(G: State, R_: Rules, al: number, o?: { craft?: boolean; prompt?: (() => void) | null }) {
     o = o || {}; const t = fx.t; if (G.mode === 'dying') al = 1; // everything stands still
     ctx.setTransform(R, 0, 0, R, 0, 0);
-    swing(G, al); backdrop();
+    swing(G, al); if (fx.shakeT > 0 && !settings.reduced) { ctx.fillStyle = '#070918'; ctx.fillRect(0, 0, W, H); } else backdrop();
     ctx.save();
     if (fx.shakeT > 0 && !settings.reduced) { const k = tune.shakePx * fx.shakeT / tune.shakeTime; ctx.translate(Math.sin(t * 190) * k, Math.cos(t * 230) * k * 0.7); backdrop(); }
     const lanes = R_.threadLanes(G), caught = new Set(R_.wouldCatch(G)), craft = G.craft.lane, pc = craftPlace();
@@ -448,7 +459,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     if (G.thread) drawThread(G, lanes, pc);
     for (const l of fx.lands) { // an enemy has just landed: the jaws close on its lane
       const k = ease(Math.min(1, l.t / 0.2)), w = 0.5 * (1 - (settings.reduced ? 1 : k)); ctx.globalAlpha = Math.min(1, (0.35 - l.t) / 0.12); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
-      for (const pass of [['#1B0E08', U * 0.035 + 3], [INK.amber, U * 0.022 + 1]] as Stroke[]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); for (const s of [0, 1]) { const u = s ? 1 + w : -w; [[u, 0.16], [s ? u + 0.12 : u - 0.12, 0.02], [u, -0.05]].forEach((p, j) => { const q = across(l.lane, p[0], p[1]); if (j) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); } ctx.stroke(); }
+      for (const pass of [['#1B0E08', U * 0.022 + 3], [INK.amber, U * 0.012 + 1]] as Stroke[]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); for (const s of [0, 1]) { const u = s ? 1 + w : -w; [[u, 0.1], [s ? u + 0.12 : u - 0.12, 0.02], [u, -0.03]].forEach((p, j) => { const q = across(l.lane, p[0], p[1]); if (j) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); } ctx.stroke(); }
       ctx.globalAlpha = 1;
     }
     for (const r of fx.rays) { // side shots: a steady streak along the rim while they last, sparks at the far end
@@ -519,14 +530,25 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     ctx.drawImage(c, x, 0, w, H);
   }
 
+  let density = 1;
+  /** Canvas pixels a CSS pixel: the screen's own up to a cap, less on a very large dense screen, and less where frames come late. */
+  function sizeCanvas(ratio: number) {
+    R = Math.min(tune.densityMax, ratio || 1); R = Math.max(Math.min(1, R), Math.min(R, Math.sqrt(tune.pixelsMax / (W * H)))) * density;
+    canvas.width = Math.round(W * R); canvas.height = Math.round(H * R); canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  }
+  /** Draw at a part of the full density from now on; nothing moves on the screen, and the sprites already drawn stay. */
+  function setDensity(d: number, ratio: number, G: State) {
+    density = d; sizeCanvas(ratio); cloth = null; old = null; swayed = back = null;
+    const { pos, rays, lands, death } = fx; setTube(G); Object.assign(fx, { pos, rays, lands, death });
+  }
   /** Fit the window. o: { touch: the touch layout, pad: the safe area's insets }. */
   function fit(w: number, h: number, ratio: number, G: State | undefined, o?: { touch?: boolean; pad?: Pad }) {
     touch = !!(o && o.touch); if (o && o.pad) pad = o.pad;
-    W = w; H = h; R = Math.min(2, ratio || 1); canvas.width = Math.round(W * R); canvas.height = Math.round(H * R); canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    W = w; H = h; sizeCanvas(ratio); swayed = back = null;
     if (G) tube = G.tube; frameTube(); old = null; cloth = null; plan(); fx.scraps = []; fx.pops = [];
     if (G) { const pos = fx.pos, death = fx.death as Death | null; setTube(G); fx.pos = pos; if (death) fx.death = Object.assign(death, { c: craftPlace() }); if (G.switched || G.mode !== 'change') clothStrip(); }
   }
-  return { ctx, INK, fit, warm: () => { clothStrip(); }, setTube, step, onEvent, play, text, textWidth, textSize, plate, outlined, figure, shuttle, spark, craftPlace, middle, edge, mix, alpha, mk, ease,
+  return { ctx, INK, fit, setDensity, warm: () => { clothStrip(); }, setTube, step, onEvent, play, text, textWidth, textSize, plate, outlined, figure, shuttle, spark, craftPlace, middle, edge, mix, alpha, mk, ease,
     tubeBox, get pad() { return pad; }, get W() { return W; }, get H() { return H; }, get U() { return U; }, get R() { return R; }, get cx() { return cx; }, get cy() { return cy; }, get fx() { return fx; }, kinds: Object.keys(figures) as KindId[] };
 }
 

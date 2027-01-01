@@ -14,7 +14,7 @@ Music (10)
 - `musicBassAt`, `musicPluckAt`, `musicDroneAt`: the level each layer joins
 
 Swaying tubes (8)
-- `swayFrom`: the first level; `swayU`: radius in U; `swayTime`: s a circle; `swayEvery`: pictures between two redraws of the cloth
+- `swayFrom`: the first level; `swayU`: radius in U; `swayTime`: s a circle; `swayEvery`, `swayEveryMax`: pictures one redraw of the cloth is spread over, fewest and most; `swayStep`: px V may move meanwhile
 
 Tube (2)
 - `unit`: U, part of the smaller window side
@@ -87,3 +87,9 @@ Look and effects (10)
 - `lateFrom`, `lateCycle`, `lateGroups`: level L > 10 takes the groups of level `lateFrom + ((k - 1) mod lateCycle)`.
 
 - `promptLead`: depth beyond `netDepth` at which the net's prompt already asks for the sweep
+
+Drawing density and pace (10)
+- `densityMax`: canvas pixels a CSS pixel, at most; `pixelsMax`: of the whole canvas, as long as a CSS pixel keeps one
+- `paceWindow`: s of play looked at together; `paceLate`: s, a frame longer than this is late; `paceShare`: this part of them late: a step down
+- `paceStep`: density times this; `paceSteps`: at most so many; `paceGain`: a step helped when the mean frame is under this part of what it was
+- `paceSettle`: s not counted after a change or a pause; `paceStall`: s, a longer gap is no frame

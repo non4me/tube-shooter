@@ -14,6 +14,8 @@
   "swayFrom": { "value": 11, "min": 1, "max": 30, "step": 1 },
   "swayU": { "value": 0.08, "min": 0, "max": 0.2, "step": 0.01 },
   "swayEvery": { "value": 3, "min": 1, "max": 6, "step": 1 },
+  "swayEveryMax": { "value": 6, "min": 1, "max": 12, "step": 1 },
+  "swayStep": { "value": 1, "min": 0.2, "max": 4, "step": 0.1 },
   "swayTime": { "value": 9, "min": 3, "max": 30, "step": 0.5 },
   "unit": { "value": 0.385, "min": 0.25, "max": 0.5, "step": 0.005 },
   "centreY": { "value": 0.54, "min": 0.3, "max": 0.7, "step": 0.01 },
@@ -103,5 +105,15 @@
   "rimWarn": { "value": 2, "min": 0, "max": 6, "step": 1 },
   "litSize": { "value": 1.3, "min": 1, "max": 1.8, "step": 0.05 },
   "holeLong": { "value": 0.4, "min": 0.2, "max": 1, "step": 0.05 },
-  "spitMinPx": { "value": 12, "min": 6, "max": 30, "step": 1 }
+  "spitMinPx": { "value": 12, "min": 6, "max": 30, "step": 1 },
+  "densityMax": { "value": 2, "min": 1, "max": 3, "step": 0.25 },
+  "pixelsMax": { "value": 5000000, "min": 1000000, "max": 16000000, "step": 500000 },
+  "paceWindow": { "value": 2, "min": 1, "max": 5, "step": 0.5 },
+  "paceLate": { "value": 0.024, "min": 0.018, "max": 0.05, "step": 0.001 },
+  "paceShare": { "value": 0.3, "min": 0.05, "max": 1, "step": 0.05 },
+  "paceStep": { "value": 0.8, "min": 0.5, "max": 0.95, "step": 0.05 },
+  "paceSteps": { "value": 2, "min": 0, "max": 4, "step": 1 },
+  "paceGain": { "value": 0.93, "min": 0.5, "max": 1, "step": 0.01 },
+  "paceSettle": { "value": 0.5, "min": 0, "max": 3, "step": 0.1 },
+  "paceStall": { "value": 0.25, "min": 0.1, "max": 1, "step": 0.05 }
 }

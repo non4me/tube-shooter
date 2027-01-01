@@ -34,3 +34,5 @@
 - 2027-01-01 · stage 7 · The net falls only to depth 0.55 and a gun kill pays double: one rule each in code (`netDepth`, `gunScore`); no data value alone cut the net's lead.
 - 2027-01-01 · stage 7 · Scores are not comparable with those before this stage; a saved best score is kept as it is.
 - 2027-01-01 · stage 7 · `check:same` now has the tuned commit as its base: levels 1 to 5 were changed on purpose.
+- 2027-01-01 · stage 7 · Density goes down in at most two steps and never up again in the page's life, save for one step back when a step did not help (30 Hz power saving).
+- 2027-01-01 · stage 7 · `check:frame` counts mostly the headless browser's own time (an empty picture: 18 ms), so it now also prints 'painted ms', one picture drawn and waited for.

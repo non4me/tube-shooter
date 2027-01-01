@@ -5,6 +5,7 @@ import { TABLES, tune } from './config';
 import type { Command, GameEvent, KindId, State } from './game/types';
 import { clock, install, manual, params, type GameHook } from './hook';
 import { command, forgetTarget, ignore, listen, moved, newTube } from './input';
+import { makePace } from './pace';
 import { act, drawFrame, keepBest, newSeed, pause, startRun, titleState } from './screens';
 import { app, kept, look, music, rules, settings, sound, STEP, type Scene } from './session';
 
@@ -56,7 +57,14 @@ function tick(): void {
 const awake = makeAwake(navigator as Parameters<typeof makeAwake>[0]);
 /** The loom beats while a run is played. */
 const hum = () => music.update({ playing: app.scene === 'play', level: app.G.level, thread: !!app.G.thread });
-function frame(): void { tick(); requestAnimationFrame(frame); }
+const pace = makePace(tune);
+let drawn = 0, paced = false;
+/** A frame of the browser's: the time between two of them in play is the pace; the timer below is no frame. */
+function frame(): void {
+  const t = clock.now(), plays = app.scene === 'play' && app.resumeT <= 0;
+  if (plays && paced) { const d = pace.frame(t - drawn); if (d) look.setDensity(d, devicePixelRatio, app.G); } else if (!plays && paced) pace.rest();
+  drawn = t; paced = plays; tick(); requestAnimationFrame(frame);
+}
 // A headless browser on a time budget runs timers but almost no animation frames: a timer ticks
 // when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
 function timer(): void { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
@@ -91,7 +99,7 @@ const hook = {
   start(seed?: number, level = 1) { startRun(); app.G = rules.create(seed || newSeed()); if (level > 1) rules.loadLevel(app.G, level); look.setTube(app.G); return app.G; },
   step(n = 1, draw = true, alpha = 1) { for (let i = 0; i < n; i++) step(); hum(); if (draw) drawFrame(alpha); },
   // For the browser check (npm run check): the picture and the screens.
-  look, music, settings, kept, app, learned: app.learned, draw: drawFrame,
+  look, music, pace, settings, kept, app, learned: app.learned, draw: drawFrame,
   get sceneT() { return app.sceneT; },
 } satisfies GameHook & Record<string, unknown>;
 install(hook);
