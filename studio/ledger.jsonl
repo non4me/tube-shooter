@@ -17,3 +17,5 @@
 {"ts": "2027-01-01T11:52:32Z", "end": "2027-01-01T12:25:03Z", "stage": "4-review", "kind": "coordination", "ok": true, "usd": 3.1897, "turns": 29}
 {"ts": "2027-01-01T12:32:28Z", "end": "2027-01-01T13:00:47Z", "stage": "5-grow", "kind": "run", "ok": true, "model": "claude-sonnet-5-6", "effort": "high", "usd": 2.9800522000000003, "turns": 55, "session": "7ed39203-434b-443e-b550-97a6e066277d", "prompt": "studio/prompts/05-grow.md", "why": null}
 {"ts": "2027-01-01T12:25:03Z", "end": "2027-01-01T13:02:48Z", "stage": "5-grow", "kind": "coordination", "ok": true, "usd": 0.715, "turns": 6}
+{"ts": "2027-01-01T13:02:50Z", "end": "2027-01-01T13:27:42Z", "stage": "6-content", "kind": "run", "ok": true, "model": "claude-opus-5-6", "effort": "medium", "usd": 6.488906, "turns": 69, "session": "c1ebee91-4e4c-4643-b5bf-dd040fc3db13", "prompt": "studio/prompts/06-content.md", "why": null}
+{"ts": "2027-01-01T13:02:48Z", "end": "2027-01-01T13:29:30Z", "stage": "6-content", "kind": "coordination", "ok": true, "usd": 2.0253, "turns": 6}

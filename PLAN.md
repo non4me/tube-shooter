@@ -51,6 +51,6 @@ billed on the subscription. A stage that hits its cap stops and is re-planned, n
 - [x] 3 First build: played in Chrome by the coordinator, 59.8 fps, no console errors
 - [x] 4 Review and fixes: 5 findings and the device modes; live at arcade.troyanenko.com since 2027-01-01 12:24Z
 - [x] 5 Grow: old and new rules equal over 1,779,709 steps; 113 unit tests, 705 browser checks; live
-- [ ] 6 Content
+- [x] 6 Content: all eight items; 158 unit tests, 1201 browser checks; live
 - [ ] 7 Balance and polish
 - [ ] 8 Release
