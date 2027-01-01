@@ -21,6 +21,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const DEVICES = {
   computer: { flags: ['--blink-settings=primaryPointerType=4,availablePointerTypes=4'], touch: false, mode: 'mouse' },
   laptop: { flags: ['--blink-settings=primaryPointerType=4,availablePointerTypes=6', '--touch-events=enabled'], touch: false, mode: 'mouse' },
+  oddPhone: { flags: ['--blink-settings=primaryPointerType=2,availablePointerTypes=6', '--touch-events=enabled'], touch: true, mode: 'mouse' }, // reports a mouse it has not got
   phone: { flags: ['--blink-settings=primaryPointerType=2,availablePointerTypes=2', '--touch-events=enabled'], touch: true, mode: 'touch' },
 };
 
@@ -223,8 +224,9 @@ async function corrections(phone) {
   await p.mouse('mouseMoved', 320, 330); await is(p, 'mouse', 'phone with a mouse moved'); await p.tap(400, 900); await is(p, 'mouse', 'phone with a mouse, touched'); await p.close();
   p = await open(phone, [390, 844, 3]); await p.press('ArrowLeft'); await is(p, 'mouse', 'phone with a key pressed'); await p.tap(200, 300); await is(p, 'touch', 'phone with a key, then touched'); ok(!p.errors.length, `phone: the page logs an error: ${p.errors[0]}`); await p.close();
 }
+async function oddFirst(b) { const p = await open(b, [390, 844, 3]); await is(p, 'mouse', 'odd phone at the start'); await p.tap(200, 300); await is(p, 'touch', 'odd phone after the first touch'); }
 async function touchFirst(laptop) {
-  const p = await open(laptop, [1366, 768, 1]); await p.tap(600, 300); await is(p, 'touch', 'laptop touched before any mouse'); await sleep(1100); await p.move(500, 400); await is(p, 'mouse', 'laptop with its mouse moved');
+  const p = await open(laptop, [1366, 768, 1]); await p.tap(600, 300); await is(p, 'mouse', 'laptop touched before any mouse'); await sleep(1100); await p.move(500, 400); await is(p, 'mouse', 'laptop with its mouse moved');
   await calm(p); const from = await lane(p); await p.drag(600, 600, 500, 600); await p.touch('touchEnd', []); await is(p, 'mouse', 'laptop touched after the mouse'); ok(await lane(p) !== from, 'laptop: touch does not steer in mouse mode'); await p.close();
 }
 
@@ -237,7 +239,7 @@ async function main() {
     sizes('laptop', [[[1366, 768, 1]], [[1366, 768, 2]], [[1366, 768, 3]]]),
     sizes('phone', [[[390, 844, 1]], [[390, 844, 2]], [[390, 844, 3]], [[844, 390, 1]], [[320, 568, 2]]]),
     sizes('phone', [[[844, 390, 3]], [[820, 1180, 2]], [[1180, 820, 2]], [[393, 852, 3], notch[0]], [[852, 393, 3], notch[1]]]),
-    ['computer', mouseAndKeys], ['laptop', async b => { await mouseAndKeys(b); await touchFirst(b); }], ['phone', async b => { await thumb(b); await corrections(b); }],
+    ['computer', mouseAndKeys], ['laptop', async b => { await mouseAndKeys(b); await touchFirst(b); }], ['phone', async b => { await thumb(b); await corrections(b); }], ['oddPhone', oddFirst],
   ];
   const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : '';
   await Promise.all(jobs.filter(j => !only || j[0] === only).map(async ([kind, job]) => {

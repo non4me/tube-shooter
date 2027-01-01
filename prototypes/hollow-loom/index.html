@@ -57,6 +57,7 @@ let freeze = 0, resumeT = 0, gnawT = 0, newBest = false, events = [];
 const learned = { move: 0, fire: false, net: false }; // prompts finished stay away until the page is reloaded
 // The mode is the layout (numbers 3): any fine pointer means a mouse, and a mouse comes first. Use corrects a wrong report.
 const finePointer = window.matchMedia ? matchMedia('(any-pointer: fine)') : { matches: true };
+const mouseMain = () => !window.matchMedia || matchMedia('(pointer: fine)').matches; // the main pointer is a mouse: a touch never takes the layout from it
 let mode = finePointer.matches ? 'mouse' : 'touch', mouseShown = false; // mouseShown: a real mouse has moved or clicked
 let device = mode;            // the last one used: 'mouse', 'keys' or 'touch'; only the prompts' wording in mouse mode
 function setMode(m) { if (mode === m) return; mode = m; mouse.seen = mouse.seen && m === 'mouse'; fit(); }
@@ -141,7 +142,7 @@ addEventListener('touchstart', e => {
   sound.start(); e.preventDefault(); device = 'touch'; lastTouch = e.timeStamp;
   if (thumb.id !== null && [...e.touches].some(t => t.identifier === thumb.id)) return; // one thumb
   const t = e.changedTouches[0], b = buttonAt(t.clientX, t.clientY); // as it was drawn, before the layout may change
-  if (!mouseShown) setMode('touch');
+  if (!mouseShown && !mouseMain()) setMode('touch'); // a phone that reports a mouse it has not got
   if (b && scene !== 'play') { act(b.id); return; }
   if (scene === 'title') { startRun(); return; }
   if (scene !== 'play') return;
