@@ -39,7 +39,7 @@ billed on the subscription. A stage that hits its cap stops and is re-planned, n
 ## State
 - [x] 0 Study and plan
 - [x] 1 Foundation
-- [ ] 2 Design
+- [x] 2 Design: Hollow Loom, critic's 10 findings applied
 - [ ] 3 First build
 - [ ] 4 Review and fixes
 - [ ] 5 Grow
