@@ -16,7 +16,7 @@ export function act(id: string): void {
   sound.start();
   if (id === 'sound') { settings.sound = !settings.sound; sound.setOn(settings.sound); save(); }
   if (id === 'music') { settings.music = !settings.music; music.setOn(settings.music); save(); }
-  if (id === 'flash') { settings.reduced = !settings.reduced; save(); }
+  if (id === 'flash') { settings.reduced = kept.reduced = !settings.reduced; save(); }
   sound.play('button');
   if (id === 'pause' && app.scene === 'play') pause();
   if (id === 'resume') { app.scene = 'play'; app.sceneT = 0; app.resumeT = tune.resumeTime; pressAgain(); }

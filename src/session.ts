@@ -16,16 +16,18 @@ export const STEP = 1 / 60;
 export const canvas = document.getElementById('game') as HTMLCanvasElement;
 
 const SAVE = 'hollow-loom.v1';
+/** reduced: less flashing; the system's wish until the player uses the switch. */
 export const settings = { sound: true, music: true, reduced: typeof window.matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
-export const kept = { best: 0 };
+/** reduced: only what the player chose, or the system's later wish would go unheard. Before 1.0.0 an unchosen false was saved too: it counts only with `chosen`. */
+export const kept = { best: 0, reduced: undefined as boolean | undefined };
 try {
   const s = JSON.parse(localStorage.getItem(SAVE) || '{}');
   if (Number.isFinite(s.best)) kept.best = s.best;
   if (typeof s.sound === 'boolean') settings.sound = s.sound;
   if (typeof s.music === 'boolean') settings.music = s.music;
-  if (typeof s.reduced === 'boolean') settings.reduced = s.reduced;
+  if (s.reduced === true || s.reduced === false && s.chosen) settings.reduced = kept.reduced = s.reduced;
 } catch { /* the game runs without it */ }
-export function save(): void { try { localStorage.setItem(SAVE, JSON.stringify({ best: kept.best, sound: settings.sound, music: settings.music, reduced: settings.reduced })); } catch { /* refused */ } }
+export function save(): void { try { localStorage.setItem(SAVE, JSON.stringify({ best: kept.best, sound: settings.sound, music: settings.music, reduced: kept.reduced, chosen: kept.reduced !== undefined })); } catch { /* refused */ } }
 
 export const rules = makeRules(tune, TABLES), look = makeLook(canvas, tune, TABLES, settings), sound = makeSound(tune), music = makeMusic(tune, sound.audio);
 sound.setOn(settings.sound); music.setOn(settings.music);
