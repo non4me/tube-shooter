@@ -52,5 +52,5 @@ billed on the subscription. A stage that hits its cap stops and is re-planned, n
 - [x] 4 Review and fixes: 5 findings and the device modes; live at arcade.troyanenko.com since 2027-01-01 12:24Z
 - [x] 5 Grow: old and new rules equal over 1,779,709 steps; 113 unit tests, 705 browser checks; live
 - [x] 6 Content: all eight items; 158 unit tests, 1201 browser checks; live
-- [x] 7 Balance and polish: measured on simulated players (`design/balance.md`); 164 unit tests, 1201 browser checks; not published
+- [x] 7 Balance and polish: measured on simulated players (`design/balance.md`); 164 unit tests, 1201 browser checks; live
 - [ ] 8 Release
