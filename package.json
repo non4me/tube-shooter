@@ -15,7 +15,10 @@
     "test:e2e": "npm run build:single && playwright test",
     "smoke": "npm run build:single && playwright test --grep @boot",
     "check": "npm run build && npm run build:single && node tools/check.mjs",
-    "check:same": "npm run build:single && node tools/same-rules.mjs && node tools/same-page.mjs"
+    "check:same": "npm run build:single && node tools/same-rules.mjs && node tools/same-page.mjs",
+    "check:sound": "node tools/listen.mjs",
+    "check:frame": "npm run build:single && node tools/frame.mjs",
+    "page-files": "node tools/page-files.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",

@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
@@ -159,34 +159,68 @@ async function screens(browser, size, insets) {
   ok(touch ? /DRAG/.test(title) && !/MOUSE|KEYS|CLICK/.test(title) : /MOUSE/.test(title) && /KEYS/.test(title) && !/TAP|DRAG/.test(title), `${where}: the title tells of the wrong controls`);
   await shot(p, name + '-title');
   const inside = async on => { const b = await p.run('({ b: game.buttons, W: innerWidth, H: innerHeight })'), i = insets || { top: 0, right: 0, bottom: 0, left: 0 }; for (const q of b.b) ok(q.w >= (touch ? 48 : 44) && q.h >= (touch ? 48 : 44) && q.x >= i.left && q.y >= i.top && q.x + q.w <= b.W - i.right && q.y + q.h <= b.H - i.bottom, `${where} ${on}: button ${q.id} is small or under the notch`); };
-  await inside('title'); await use(size[0] / 2, size[1] * 0.45); await settle();
+  await inside('title');
+  for (const id of ['sound', 'music', 'flash']) { const was = await p.run('localStorage.getItem("hollow-loom.v1")'), at = await centre(p, id); ok(!!at, `${where} title: no ${id} button`); if (!at) continue; await use(...at); await settle(); ok(await p.run('game.scene') === 'title' && await p.run('localStorage.getItem("hollow-loom.v1")') !== was, `${where}: the ${id} button does nothing that is kept`); await use(...at); await settle(); }
+  await use(size[0] / 2, size[1] * 0.45); await settle();
   ok(await p.run('game.scene') === 'play', `${where}: a ${touch ? 'tap' : 'click'} on the title does not start the game`);
   await calm(p); await sleep(200); await fills(p, where + ' play'); await inside('play');
+  ok(await p.run('game.music.running'), `${where}: no music in play`);
   await p.run('G.trioSeen = true; learned.fire = true; learned.net = false; 0'); await words(p, where + ' play with a prompt');
   for (const L of [1, 2, 3, 6, 8, 9]) { // no tube of another shape under the prompt or the HUD
     const hit = await p.run(`(() => { const keep = G, seed = 3; G = rules.create(seed); if (${L} > 1) rules.loadLevel(G, ${L}); look.setTube(G); G.trioSeen = true; let plate = null; const was = look.plate; look.plate = (x, y, w, h, a) => { plate = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; was(x, y, w, h, a); }; drawFrame(1); look.plate = was;
       const under = plate && G.tube.pts.some((q, i) => [0, 0.1, 0.3, 1].some(d => { const s = look.edge(i, d); return s[0] > plate[0] && s[0] < plate[2] && s[1] > plate[1] && s[1] < plate[3]; })); const box = look.tubeBox(), cut = Math.min(box.x0, box.y0, look.W - box.x1, look.H - box.y1) < -look.U * 0.06; G = keep; look.setTube(G); return !plate ? 'no prompt' : under ? 'the prompt covers the tube' : cut ? 'the tube is cut off' : ''; })()`);
     ok(!hit, `${where} level ${L}: ${hit}`);
   }
+  for (const reduced of [false, true]) { // what the later levels add: each is drawn, changes the picture where it stands, and logs nothing
+    const bad = await p.run(`(() => { const keep = G, was = game.settings.reduced, bad = []; game.settings.reduced = ${reduced};
+      const put = (kind, lane, d, more) => G.enemies.push({ id: G.nextId++, kind, lane, d, pd: d, hp: game.tables.kinds[kind].hits, landed: false, slideT: 0, slideFor: 1, slideDir: 0, phase: '', phaseT: 0, phaseFor: 1, round: 0, readyT: 0, gnawT: 0, gnawFor: 1, ...more });
+      const level = L => { G = rules.create(3); rules.loadLevel(G, L); look.setTube(G); G.levelT = -1e9; look.fx.pops.length = look.fx.scraps.length = 0; };
+      const read = q => { const r = Math.max(5, look.U * 0.05); return ctx.getImageData((q[0] - r) * look.R, (q[1] - r) * look.R, 2 * r * look.R, 2 * r * look.R).data; };
+      const changed = (what, where, act) => { drawFrame(1); const q = where(), a = read(q); act(); drawFrame(1); const b = read(q); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++; if (n < a.length / 4 * 0.08) bad.push(what + ' is not seen (' + n + ' of ' + a.length / 4 + ')'); };
+      level(6); changed('an earwig', () => look.middle(2, 0.5), () => put('E', 2, 0.5, { phase: 'run' }));
+      level(7); changed('a cocoon', () => look.middle(3, 0.5), () => put('C', 3, 0.5, { phase: 'fall' })); changed('its mark on the next lane', () => look.middle(8, 0.03), () => put('C', 7, 0.5, { phase: 'hang', phaseT: 0.5, phaseFor: 4 }));
+      level(6); const c = look.craftPlace(), bar = () => [c.x + c.out[0] * (c.D / 2 + look.U * 0.062), c.y + c.out[1] * (c.D / 2 + look.U * 0.062)]; changed('Triple Reed on the craft', bar, () => { G.reedT = 8; }); G.reedT = 4; drawFrame(1); const half = read(bar()); G.reedT = 0.01; changed('its time running out', bar, () => { G.reedT = 8; });
+      level(13); const far = look.middle(4, 1); G.levelT = 3; drawFrame(1); const to = look.middle(4, 1), moved = Math.hypot(to[0] - far[0], to[1] - far[1]) / look.U, rim = look.middle(4, 0); G.levelT = 0; drawFrame(1); const same = look.middle(4, 0);
+      if (${reduced} ? moved > 0 : Math.abs(moved - 0.064) > 0.002) bad.push('the tube sways by ' + moved); if (Math.hypot(rim[0] - same[0], rim[1] - same[1]) > 0.001) bad.push('the rim moves with the sway');
+      level(5); G.levelT = 3; drawFrame(1); const a5 = look.middle(4, 1); G.levelT = 0; drawFrame(1); if (look.middle(4, 1)[0] !== a5[0]) bad.push('level 5 sways');
+      game.settings.reduced = was; G = keep; look.setTube(G); drawFrame(1); return bad; })()`);
+    ok(!bad.length, `${where}${reduced ? ' reduced' : ''}: ${bad.join('; ')}`);
+  }
   // a net out, by this device's own input
   await p.run('G.enemies.push({ id: 900, kind: "M", lane: (G.craft.lane + 1) % G.tube.n, d: 0.5, pd: 0.5, hp: 1, landed: false, slideT: 0, slideFor: 1, slideDir: 0, phase: "", phaseT: 0, phaseFor: 1, round: 0, readyT: 0, gnawT: 0, gnawFor: 1 }); game.events.length = 0');
   const two = await p.run('[0, 1, 2].map(k => look.middle((G.craft.lane + k) % G.tube.n, 0))');
   if (touch) { await p.tap(size[0] / 2, size[1] * 0.8); await settle(); const y = size[1] * 0.8; await p.touch('touchStart', [[size[0] * 0.7, y]]); for (let k = 1; k < 8; k++) { await p.touch('touchMove', [[size[0] * 0.7 - 8 * k, y]]); await sleep(16); } await sleep(150); }
   else { await p.move(...two[0]); await settle(); await p.mouse('mousePressed', ...two[0], 'right', 2); await sleep(60); await p.mouse('mouseMoved', ...two[2], 'right', 2); await sleep(200); }
-  ok(await p.run('!!G.thread && rules.laid(G) >= 2'), `${where}: no net can be stretched`); await shot(p, name + '-net');
+  ok(await p.run('!!G.thread && rules.laid(G) >= 2'), `${where}: no net can be stretched`); ok(await p.run('game.music.ducked'), `${where}: the music is not quieter with a thread out`); await shot(p, name + '-net');
   if (touch) await p.touch('touchEnd', []); else await p.mouse('mouseReleased', ...two[2], 'right');
   await settle(); ok(await p.run('game.events.some(e => e.type === "drop" && e.n >= 1)'), `${where}: letting go does not drop the net on the enemy`);
-  await use(...await centre(p, 'pause')); await settle(); ok(await p.run('game.scene') === 'pause', `${where}: the pause button does not pause`);
+  await use(...await centre(p, 'pause')); await settle(); ok(await p.run('game.scene') === 'pause', `${where}: the pause button does not pause`); ok(!await p.run('game.music.running'), `${where}: music in the pause`);
   await words(p, where + ' pause'); await inside('pause'); await shot(p, name + '-pause');
   await use(...await centre(p, 'resume')); await sleep(200); ok(await p.run('game.scene') === 'play', `${where}: RESUME does not resume`);
   await p.run('G.lives = 1; G.safeT = 0; G.score = 123450; G.biggest = 8; G.level = 12; G.enemies.push({ id: 901, kind: "M", lane: G.craft.lane, d: 0.001, pd: 0.001, hp: 1, landed: false, slideT: 0, slideFor: 1, slideDir: 0, phase: "", phaseT: 0, phaseFor: 1, round: 0, readyT: 0, gnawT: 0, gnawFor: 1 }); 0');
-  await p.until('game.scene === "over" && sceneT > 0.7', where + ' game over'); await words(p, where + ' game over'); await inside('game over'); await shot(p, name + '-over');
+  await p.until('game.scene === "over" && sceneT > 0.7', where + ' game over'); ok(!await p.run('game.music.running'), `${where}: music after the game is over`);
+  for (const [cause, killer, biggest, score, best] of [['HIT BY A SHOT', '', 8, 100, 1234567], ['THE RIM GAVE WAY', '', 0, 100, 1234567], ['REACHED AT THE RIM', 'E', 2, 1234567, 1234567], ['REACHED AT THE RIM', 'C', 3, 5, 1234567]]) { // every ending fits
+    const t = await p.run(`(() => { const k = [G.cause, G.killer, G.biggest, G.score, game.kept.best, game.app.newBest]; Object.assign(G, { cause: '${cause}', killer: '${killer}', biggest: ${biggest}, score: ${score} }); game.kept.best = ${best}; game.app.newBest = false; window.backTo = k; })()`).then(() => words(p, `${where} game over by ${killer || cause}`));
+    ok(/LEVEL 12/.test(t) && (biggest ? t.includes('BIGGEST NET \u00d7' + biggest) : /NO NET/.test(t) && /Try a net/.test(t)) && t.includes(score === best ? 'LEVEL WITH YOUR BEST' : `${best - score} SHORT OF YOUR BEST`), `${where}: the game over screen leaves something out: ${t}`);
+    await p.run('[G.cause, G.killer, G.biggest, G.score, game.kept.best, game.app.newBest] = backTo; 0');
+  }
+  await words(p, where + ' game over'); await inside('game over'); await shot(p, name + '-over');
   await use(...await centre(p, 'again')); await settle(); ok(await p.run('game.scene === "play" && G.level === 1 && G.score === 0'), `${where}: PLAY AGAIN does not start a new run`);
   ok(!p.errors.length, `${where}: the page logs an error: ${p.errors[0]}`);
   ok(p.requests.every(u => u.startsWith(PAGE) || u.startsWith('data:')), `${where}: the single file asks for something else: ${p.requests.join(' ')}`); await p.close();
 }
 
 async function mouseAndKeys(browser) {
+  { // N is the music, M the sound, each remembered; a hidden or blurred page is silent; the screen is kept awake in play only
+    const p = await open(browser, [1280, 720, 1]), kept = () => p.run('JSON.parse(localStorage.getItem("hollow-loom.v1") || "{}")');
+    await p.run('window.locks = [0, 0]; Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: async () => { locks[0]++; return { release: async () => { locks[1]++; }, addEventListener() {} }; } } }); 0');
+    await p.press('Enter'); await settle(); await calm(p); ok(await p.run('game.music.running'), `${browser.kind}: no music in play`); ok((await p.run('locks')).join() === '1,0', `${browser.kind}: the screen may sleep in play (${await p.run('locks')})`);
+    await p.press('KeyN'); await settle(); ok(!await p.run('game.music.running') && (await kept()).music === false && (await kept()).sound === true, `${browser.kind}: N does not switch the music alone off`);
+    await p.press('KeyM'); await settle(); ok((await kept()).sound === false && (await kept()).music === false, `${browser.kind}: M does not switch the sound`); await p.press('KeyN'); await settle(); ok(await p.run('game.music.running'), `${browser.kind}: no music with the sound off`);
+    await p.press('KeyP'); await settle(); ok(!await p.run('game.music.running'), `${browser.kind}: music in the pause`); ok((await p.run('locks')).join() === '1,1', `${browser.kind}: the pause keeps the screen awake (${await p.run('locks')})`); await p.press('KeyP'); await settle(); ok(await p.run('game.music.running'), `${browser.kind}: no music after the pause`); ok((await p.run('locks')).join() === '2,1', `${browser.kind}: the screen may sleep after the pause`);
+    await p.run('Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); document.dispatchEvent(new Event("visibilitychange")); 0'); ok(!await p.run('game.music.running'), `${browser.kind}: music on a hidden page`);
+    await p.send('Page.reload'); await sleep(300); await p.until('typeof window.game?.step === "function"'); ok(await p.run('game.settings.sound === false && game.settings.music === true'), `${browser.kind}: the two switches are not remembered`); await p.close();
+  }
   const where = browser.kind, p = await open(browser, [1280, 720, 1]), shots = () => p.run('game.events.filter(e => e.type === "shot").length');
   await p.press('Enter'); await settle(); ok(await p.run('game.scene') === 'play', `${where}: Enter does not start`); await calm(p);
   const from = await lane(p); await p.press('ArrowRight', 60); await settle(); ok(await lane(p) !== from, `${where}: the right arrow does not move the craft`);
@@ -244,7 +278,7 @@ async function served(browser) {
   const server = createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname, file = resolve(dist, '.' + (path === '/' ? '/index.html' : path));
     let body; try { if (!file.startsWith(resolve(dist))) throw 0; body = readFileSync(file); } catch { res.writeHead(404, { 'Content-Security-Policy': policy }).end(); return; }
-    res.writeHead(200, { 'Content-Type': file.endsWith('.js') ? 'text/javascript' : file.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream', 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff' }).end(body);
+    res.writeHead(200, { 'Content-Type': file.endsWith('.js') ? 'text/javascript' : file.endsWith('.svg') ? 'image/svg+xml' : file.endsWith('.png') ? 'image/png' : file.endsWith('.webmanifest') ? 'application/manifest+json' : file.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream', 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff' }).end(body);
   });
   await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
   try {
@@ -252,6 +286,13 @@ async function served(browser) {
     await p.press('Enter'); await settle(); ok(await p.run('game.scene') === 'play', 'served: Enter does not start'); await calm(p);
     await p.run('game.events.length = 0'); await p.press('Space', 400); ok(await p.run('game.events.some(e => e.type === "shot")'), 'served: Space does not fire');
     await fills(p, 'served play'); await shot(p, 'served-play');
+    // the page's own files: each is there, is what it says, and the policy lets the page show it
+    const head = await p.run(`[...document.querySelectorAll('link, meta[property], meta[name]')].map(e => [e.rel || e.getAttribute('property') || e.name, e.getAttribute('href') || e.content])`), tag = k => head.find(h => h[0] === k)?.[1];
+    ok(tag('description') && tag('og:title') && tag('og:description') && tag('og:url') === tag('og:image').replace('share.png', ''), `served: a shared link has no title, description or picture (${JSON.stringify(head)})`);
+    const made = JSON.parse(readFileSync(join(dist, 'manifest.webmanifest'), 'utf8')), size = f => { const b = readFileSync(join(dist, f)); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
+    ok(made.display === 'fullscreen' && made.start_url === './' && made.icons.filter(i => i.type === 'image/png').every(i => size(i.src) === i.sizes), 'served: the manifest or its icons are wrong'); ok(size(new URL(tag('og:image')).pathname.slice(1)) === '1200x630' && size(tag('apple-touch-icon')) === '180x180', 'served: the share picture or the iPhone icon has the wrong size');
+    for (const f of [tag('icon'), tag('apple-touch-icon'), 'share.png', ...made.icons.map(i => i.src)]) ok(await p.run(`new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth > 0); i.onerror = () => r(false); i.src = ${JSON.stringify(f)}; })`), `served: the page cannot show ${f}`);
+    const man = await p.send('Page.getAppManifest'), cannot = (await p.send('Page.getInstallabilityErrors')).installabilityErrors.map(e => e.errorId); ok(man.url.endsWith('/manifest.webmanifest') && !man.errors.length && man.data, `served: the browser does not take the manifest: ${JSON.stringify(man.errors)}`); ok(!cannot.some(e => /manifest|icon|display|start/.test(e)), `served: cannot be put on the home screen: ${cannot}`);
     const other = p.requests.filter(u => !u.startsWith(origin + '/') && !u.startsWith('data:') && !u.startsWith('blob:'));
     ok(p.requests.length >= 2 && !other.length, `served: ${p.requests.length} requests, not its own: ${other.join(' ')}`);
     ok(!p.errors.length, `served: the page logs an error: ${p.errors[0]}`);
@@ -262,19 +303,18 @@ async function served(browser) {
 
 async function main() {
   const notch = [{ top: 59, right: 0, bottom: 34, left: 0 }, { top: 0, right: 59, bottom: 21, left: 59 }];
-  const sizes = (kind, list) => [kind, async b => { for (const [s, pad] of list) await screens(b, s, pad); }];
-  const jobs = [ // each in a browser of its own, all at once: none waits for another
-    sizes('computer', [[[1280, 720, 1]], [[1280, 720, 2]], [[1920, 1080, 1]], [[320, 568, 1]]]),
-    sizes('computer', [[[1920, 1080, 3]], [[390, 844, 1]], [[844, 390, 1]], [[820, 1180, 2]]]),
-    sizes('laptop', [[[1366, 768, 1]], [[1366, 768, 2]], [[1366, 768, 3]]]),
-    sizes('phone', [[[390, 844, 1]], [[390, 844, 2]], [[390, 844, 3]], [[844, 390, 1]], [[320, 568, 2]]]),
-    sizes('phone', [[[844, 390, 3]], [[820, 1180, 2]], [[1180, 820, 2]], [[393, 852, 3], notch[0]], [[852, 393, 3], notch[1]]]),
-    ['computer', mouseAndKeys], ['computer', served], ['laptop', async b => { await mouseAndKeys(b); await touchFirst(b); }], ['phone', async b => { await thumb(b); await corrections(b); }], ['oddPhone', oddFirst],
+  const sizes = (kind, list) => list.map(([s, pad]) => [kind, b => screens(b, s, pad)]);
+  const jobs = [ // each in a browser of its own, a few at a time, the largest windows first
+    ...sizes('computer', [[[1920, 1080, 3]]]), ['phone', async b => { await thumb(b); await corrections(b); }], ['laptop', async b => { await mouseAndKeys(b); await touchFirst(b); }], ['computer', mouseAndKeys],
+    ...sizes('laptop', [[[1366, 768, 3]], [[1366, 768, 2]]]), ...sizes('phone', [[[820, 1180, 2]], [[1180, 820, 2]], [[844, 390, 3]], [[390, 844, 3]], [[393, 852, 3], notch[0]], [[852, 393, 3], notch[1]]]),
+    ...sizes('computer', [[[1280, 720, 1]], [[1280, 720, 2]], [[1920, 1080, 1]], [[320, 568, 1]], [[390, 844, 1]], [[844, 390, 1]], [[820, 1180, 2]]]), ...sizes('laptop', [[[1366, 768, 1]]]),
+    ...sizes('phone', [[[390, 844, 1]], [[390, 844, 2]], [[844, 390, 1]], [[320, 568, 2]]]), ['computer', served], ['oddPhone', oddFirst],
   ];
   const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : '';
-  await Promise.all(jobs.filter(j => !only || j[0] === only).map(async ([kind, job]) => {
-    let b; try { b = await launch(kind); await job(b); } catch (e) { failed.push(e.message); console.log(`FAIL  ${kind}: ${e.stack}`); } finally { if (b) await b.close(); }
-  }));
+  const queue = jobs.filter(j => !only || j[0] === only);
+  await Promise.all(Array.from({ length: Math.min(8, Math.max(2, availableParallelism() - 2)) }, async () => { for (let next; (next = queue.shift());) {
+    const [kind, job] = next; let b; try { b = await launch(kind); await job(b); } catch (e) { failed.push(e.message); console.log(`FAIL  ${kind}: ${e.stack}`); } finally { if (b) await b.close(); }
+  } }));
   console.log(`${passed} passed, ${failed.length} failed`); process.exitCode = failed.length ? 1 : 0;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
