@@ -5,8 +5,8 @@ export type TuneKey = keyof typeof import('../../data/config.json');
 /** Live tuning values: tune.shotSpeed is the value now, not a copy. */
 export type Tune = { readonly [K in TuneKey]: number };
 
-export type KindId = 'M' | 'L' | 'S' | 'W';
-export type Brain = 'climb' | 'hover' | 'dodge';
+export type KindId = 'M' | 'L' | 'S' | 'W' | 'E' | 'C';
+export type Brain = 'climb' | 'hover' | 'dodge' | 'lure' | 'hang';
 export type Point = [number, number];
 
 /** A line of data/tables.json "kinds". The optional numbers belong to one brain, or to a push. */
@@ -15,13 +15,18 @@ export interface Kind {
   push?: number; pushMax?: number;
   hoverAt?: number; rounds?: number; light?: number; sidestep?: number; rest?: number;
   sees?: number; ready?: number;
+  calm?: number; reach?: number; open?: number; sprint?: number; patience?: number; late?: number;
+  hang?: number; warn?: number; fall?: number; eats?: number;
 }
 export interface TubeDef { name: string; closed: boolean; v: number[]; start: number; pts: string }
 export interface LevelDef { f: number; gap: number; spits: number; groups: string; place?: Record<string, number> }
+/** From level `from` on, these groups (counted from 1) get a new first letter, or a whole new token. */
+export interface Change { from: number; groups: number[]; first?: KindId; token?: string }
 export interface Tables {
   tubes: TubeDef[];
   kinds: Record<KindId, Kind>;
   levels: LevelDef[];
+  changes: Change[];
   lateFrom: number;
   lateCycle: number;
   lateGroups: string;
@@ -42,9 +47,11 @@ export interface Thread { pin: number; off: number; held: boolean; t: number }
 export interface Enemy {
   id: number; kind: KindId; lane: number; d: number; pd: number; hp: number; landed: boolean;
   slideT: number; slideFor: number; slideDir: number;
-  phase: '' | 'light' | 'rest'; phaseT: number; phaseFor: number; round: number; readyT: number; gnawT: number; gnawFor: number;
+  /** light, rest: lacewing; wait, open, seek, run, late: earwig; hang, fall: cocoon. */
+  phase: '' | 'light' | 'rest' | 'wait' | 'open' | 'seek' | 'run' | 'late' | 'hang' | 'fall'; phaseT: number; phaseFor: number; round: number; readyT: number; gnawT: number; gnawFor: number;
 }
-export interface Shot { id: number; lane: number; d: number; pd: number; gone?: boolean }
+/** volley: the three shots of a Triple Reed share it, and count as one in flight. */
+export interface Shot { id: number; lane: number; d: number; pd: number; gone?: boolean; volley?: number }
 export interface Spit { id: number; lane: number; d: number; pd: number }
 export interface Caught { id: number; kind: KindId; lane: number; d: number; hp: number; burst?: boolean }
 export interface Net { id: number; lanes: number[]; t: number; d: number; n: number; sum: number; caught: Caught[] }
@@ -64,6 +71,10 @@ export interface State {
   holes: boolean[]; weave: number[]; enemies: Enemy[]; shots: Shot[]; spits: Spit[]; pending: Pending[];
   nextGroup: number; levelT: number; groupT: number; emptyT: number; lastFirst: number;
   collapsed: boolean; trioSeen: boolean;
+  /** Seconds of Triple Reed left. */
+  reedT: number;
+  /** The kind that took the last life by reaching the rim. */
+  killer: KindId | '';
   /** Set at a level's end: the next tube is loaded. */
   switched?: boolean;
 }
@@ -114,6 +125,17 @@ export interface EventData {
   bounce: { kind: KindId; lane: number };
   hole: { lane: number; kind: KindId };
   light: { id: number; lane: number; time: number };
+  /** An earwig opens its pincers: a thread has called it. */
+  call: { id: number; lane: number; time: number };
+  /** A cocoon is about to fall on these lanes. */
+  warn: { lane: number; time: number; lanes: number[] };
+  /** A cocoon lets go. */
+  fall: { lane: number };
+  /** A cocoon at the rim: the lanes newly eaten. */
+  eat: { lane: number; lanes: number[] };
+  /** Triple Reed begins, or starts again. */
+  reed: { lane: number };
+  reedEnd: object;
   spit: { lane: number; d: number };
   dodge: { lane: number };
   pass: { lane: number };

@@ -37,6 +37,13 @@ export const SOUNDS: Record<string, Part[] | ((o: SoundOptions) => Part[])> = {
     .concat(o.notes!.length >= 3 ? [{ bell: 1, note: 'A5', dur: 0.9, at: 0.05 + Math.min(8, o.notes!.length) * 0.05, vol: 0.22 }] : []),
   cut: [{ noise: 1, f: 5200, q: 2, dur: 0.03, vol: 0.5 }, { noise: 1, f: 4300, q: 2, dur: 0.04, at: 0.07, vol: 0.5 }, { pluck: 1, note: 'A3', dur: 0.3, at: 0.08, vol: 0.55, bend: 0.5 }],
   crackle: [{ noise: 1, f: 2400, q: 0.7, dur: 0.16, vol: 0.34, grain: 0.03 }],
+  call: [{ noise: 1, f: [1400, 3400], q: 4, dur: 0.1, vol: 0.5 }, { noise: 1, f: [1700, 4000], q: 4, dur: 0.16, at: 0.13, vol: 0.55 }, { tone: 1, wave: 'triangle', f: [310, 620], dur: 0.3, vol: 0.16, attack: 0.5 }],
+  warn: o => [0, 0.3, 0.55, 0.75, 0.9].map((k): Part => ({ tone: 1, wave: 'triangle', f: [880, 740], dur: 0.09, at: k * o.time!, vol: 0.2 })),
+  fall: [{ tone: 1, wave: 'sine', f: [1100, 300], dur: 0.6, vol: 0.2 }, { noise: 1, f: [1800, 500], q: 1.2, dur: 0.6, vol: 0.3 }],
+  eat: [{ tone: 1, wave: 'sine', f: [140, 60], dur: 0.3, vol: 0.55 }, { noise: 1, f: [700, 2200], q: 0.7, dur: 0.45, vol: 0.6, grain: 0.4 }],
+  reedshot: [{ tone: 1, wave: 'triangle', f: [420, 260], dur: 0.05, vol: 0.18 }, { tone: 1, wave: 'triangle', f: [630, 390], dur: 0.05, vol: 0.1 }],
+  reed: ['A4', 'C5', 'E5'].map((note, i): Part => ({ pluck: 1, note, dur: 0.6, at: 0.42 + i * 0.07, vol: 0.45 })),
+  reedEnd: ['E5', 'A4'].map((note, i): Part => ({ pluck: 1, note, dur: 0.3, at: i * 0.09, vol: 0.28 })),
   hole: [{ noise: 1, f: [900, 2600], q: 0.8, dur: 0.3, vol: 0.55, grain: 0.35 }],
   mend: [{ pluck: 1, note: 'E4', dur: 0.2, at: 0.1, vol: 0.3 }, { pluck: 1, note: 'A4', dur: 0.25, at: 0.2, vol: 0.3 }],
   death: [{ tone: 1, wave: 'square', f: [190, 60], dur: 0.05, vol: 0.5 }, { noise: 1, f: 1100, q: 0.8, dur: 0.09, vol: 0.7 },
@@ -122,5 +129,5 @@ export function makeSound(tune: Tune) {
       }
     }
   }
-  return { start, setOn, play, refresh: () => setOn(on), SOUNDS };
+  return { start, setOn, play, /** The audio context, or null before the first key or click. */ audio: () => ac as AudioContext | null, refresh: () => setOn(on), SOUNDS };
 }

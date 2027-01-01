@@ -12,7 +12,10 @@ function heard(e: GameEvent, cmd: Command): void {
   look.onEvent(e, app.G); if (app.events.length < 4000) app.events.push(e);
   const note = (k: KindId) => TABLES.kinds[k].note;
   switch (e.type) {
-    case 'sideshot': case 'shot': sound.play('shot'); break;
+    case 'sideshot': sound.play('shot'); break;
+    case 'shot': sound.play(app.G.reedT > 0 ? 'reedshot' : 'shot'); break;
+    case 'warn': sound.play('warn', { time: e.time }); break;
+    case 'hole': if (e.kind !== 'C') sound.play('hole'); break; // a cocoon's three holes have one sound: eat
     case 'kill': sound.play('kill', { note: note(e.kind) }); app.learned.fire = true; break;
     case 'bounce': sound.play('kill', { note: note(e.kind) }); break;
     case 'light': sound.play('light', { time: e.time }); break;
@@ -22,7 +25,7 @@ function heard(e: GameEvent, cmd: Command): void {
     case 'tube': newTube(); sound.play('tube'); break;
     case 'over': keepBest(); app.scene = 'over'; app.sceneT = 0; sound.play('over'); break;
     case 'land': app.gnawT = 0; break;
-    default: if (sound.SOUNDS[e.type]) sound.play(e.type); // hit dodge spit pin taut dry cut hole mend death extra clear
+    default: if (sound.SOUNDS[e.type]) sound.play(e.type); // hit dodge spit pin taut dry cut mend death extra clear call fall eat reed reedEnd
   }
 }
 function playStep(): void {

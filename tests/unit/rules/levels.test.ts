@@ -9,7 +9,7 @@ const sizes = (L: number) => R.levelSpec(L).groups.join('').length;
 describe('levels 1 to 10', () => {
   it('f, gap, spits in flight and the number of enemies are the table\'s', () => {
     const rows = Array.from({ length: 10 }, (_, i) => { const s = R.levelSpec(i + 1); return [s.f, s.gap, s.spits, sizes(i + 1)]; });
-    expect(rows).toEqual([[1, 2.3, 0, 18], [1.1, 2.2, 2, 25], [1.2, 2.1, 2, 29], [1.3, 2, 3, 32], [1.4, 1.9, 3, 40], [1.47, 1.8, 4, 47], [1.54, 1.7, 4, 52], [1.61, 1.6, 5, 60], [1.68, 1.5, 5, 69], [1.75, 1.4, 6, 80]]);
+    expect(rows).toEqual([[1, 2.3, 0, 18], [1.1, 2.2, 2, 25], [1.2, 2.1, 2, 29], [1.3, 2, 3, 32], [1.4, 1.9, 3, 40], [1.47, 1.8, 4, 47], [1.54, 1.7, 4, 49], [1.61, 1.6, 5, 56], [1.68, 1.5, 5, 66], [1.75, 1.4, 6, 76]]);
   });
 });
 
@@ -72,9 +72,10 @@ describe('after level 10', () => {
   });
   it('the groups are those of levels 6 to 10 in turn, then min(k, 10) more', () => {
     const groups = (L: number) => R.levelSpec(L).groups.join(' ');
-    expect(groups(11)).toBe(TABLES.levels[5].groups + ' MMM');
-    expect(groups(16)).toBe(TABLES.levels[5].groups + ' MMM SMS WL MLM SWS MMM');
-    expect(groups(25)).toBe(TABLES.levels[9].groups + ' MMM SMS WL MLM SWS MMM SMS WL MLM SWS');
+    const late = (row: number) => TABLES.levels[row].groups.split(' ').map((g, i) => i === 5 || i === 13 ? 'C' : i === 2 || i === 8 ? 'E' + g.slice(1) : g).join(' '); // as from level 7
+    expect(groups(11)).toBe(late(5) + ' MMM');
+    expect(groups(16)).toBe(late(5) + ' MMM SMS WL MLM SWS MMM');
+    expect(groups(25)).toBe(late(9) + ' MMM SMS WL MLM SWS MMM SMS WL MLM SWS');
   });
   it('the shapes come round again, mirrored on 11 to 20 and plain again on 21', () => {
     expect([1, 11, 21].map(L => [start(L).tube.name, start(L).tube.mirrored])).toEqual([['Hive', false], ['Hive', true], ['Hive', false]]);

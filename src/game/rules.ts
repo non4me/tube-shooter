@@ -44,7 +44,7 @@ export function makeRules(tune: Tune, TABLES: Tables) {
     const G = {
       seed, rng: seed | 0, t: 0, mode: 'play', modeT: 0, cause: '', level: 0, score: 0, lives: tune.lives, nextExtra: tune.extraFirst,
       spool: 0, thread: null, craft: { lane: 0 } as Craft, gunT: 0, safeT: 0, nets: [], nextId: 1, bonus: 0, hopDir: 0,
-      biggest: 0, moves: 0, gunKills: 0, netCatches: 0,
+      biggest: 0, moves: 0, gunKills: 0, netCatches: 0, reedT: 0, killer: '',
     } as Partial<State> as State; // loadLevel fills the rest
     loadLevel(G, 1);
     return G;
@@ -62,6 +62,8 @@ export function makeRules(tune: Tune, TABLES: Tables) {
   const free = (G: State, lane: number, not?: Enemy) => lane >= 0 && !G.holes[lane] && !landedAt(G, lane, not);
   const holeCount = (G: State) => G.holes.reduce((s, h) => s + (h ? 1 : 0), 0);
   const holesMax = (G: State) => Math.ceil(G.tube.n * tune.collapsePart);
+  /** The lane's own three, or two at the end of an open rim: what a cocoon eats. */
+  const around = (G: State, lane: number, k: number) => { const out: number[] = []; for (let s = -k; s <= k; s++) { const l = Geo.lane(G.tube, lane + s); if (l >= 0) out.push(l); } return out; };
   /** Nearest lane that passes ok, from a lane; firstDir is looked at first on a tie. Signed lanes, 0 for none. */
   function nearest(G: State, from: number, ok: (lane: number) => boolean, firstDir: number) {
     for (let k = 1; k < G.tube.n; k++) {
@@ -182,6 +184,7 @@ export function makeRules(tune: Tune, TABLES: Tables) {
     G.biggest = Math.max(G.biggest, n); G.netCatches += n;
     emit('drop', { lanes, n, sum, kinds: caught.map(e => e.kind) });
     if (mended.length) emit('mend', { lanes: mended });
+    if (n >= tune.reedCatch && G.level >= tune.reedFrom) { G.reedT = tune.reedTime; emit('reed', { lane: G.craft.lane }); }
     addScore(G, sum);
   }
   /** One press or release of the net's button. */
@@ -209,6 +212,8 @@ export function makeRules(tune: Tune, TABLES: Tables) {
     }
     return null;
   }
+  /** Shots on their way; a trio counts as one. */
+  const inFlight = (G: State) => new Set(G.shots.map(s => s.volley ?? s.id)).size;
   function gun(G: State, cmd: Command) {
     G.gunT = Math.max(0, G.gunT - DT);
     if (!cmd.fire || G.thread || G.gunT > EPS) return;
@@ -217,9 +222,10 @@ export function makeRules(tune: Tune, TABLES: Tables) {
       G.gunT = tune.shotEvery;
       emit('sideshot', { lane: G.craft.lane, to: sides.map(e => e.lane) });
       for (const e of sides) { e.hp--; if (e.hp <= 0) kill(G, e, true); else emit('hit', { kind: e.kind, lane: e.lane, d: e.d }); }
-    } else if (G.shots.length < tune.shotsMax) {
+    } else if (inFlight(G) < tune.shotsMax) {
       G.gunT = tune.shotEvery;
-      G.shots.push({ id: G.nextId++, lane: G.craft.lane, d: 0, pd: 0 });
+      if (G.reedT > 0) { const volley = G.nextId; for (const lane of around(G, G.craft.lane, 1)) G.shots.push({ id: G.nextId++, lane, d: 0, pd: 0, volley }); }
+      else G.shots.push({ id: G.nextId++, lane: G.craft.lane, d: 0, pd: 0 });
       emit('shot', { lane: G.craft.lane });
     }
   }
@@ -250,8 +256,14 @@ export function makeRules(tune: Tune, TABLES: Tables) {
     if (to < 0) return;
     e.lane = to; e.slideDir = dir; e.slideT = time; e.slideFor = time;
   }
-  /** What each kind does by itself, before it climbs. True: it does not climb in this step. */
-  const brains: Record<Brain, (G: State, e: Enemy, K: Required<Kind>) => boolean> = {
+  /** Signed lanes from a lane to the nearest threaded one; null when no thread is out. */
+  function toThread(G: State, lane: number) {
+    let best: number | null = null;
+    for (const l of threadLanes(G)) { const d = Geo.delta(G.tube, lane, l).d; if (best === null || Math.abs(d) < Math.abs(best)) best = d; }
+    return best;
+  }
+  /** What each kind does by itself, before it climbs. True: it does not climb in this step; a number: it climbs at that speed, in d/s. */
+  const brains: Record<Brain, (G: State, e: Enemy, K: Required<Kind>) => boolean | number> = {
     climb() { return false; },
     hover(G, e, K) { // lacewing: lights up, spits, steps toward the craft, rests; then climbs on
       if (e.round >= K.rounds || (e.phase === '' && e.d > K.hoverAt)) return false;
@@ -285,6 +297,31 @@ export function makeRules(tune: Tune, TABLES: Tables) {
       emit('dodge', { lane: e.lane });
       return true;
     },
+    lure(G, e, K) { // earwig: waits for a thread, steps under it and sprints
+      if (e.phase === '') { if (e.d > K.hoverAt) return false; e.d = K.hoverAt; e.phase = 'wait'; e.phaseT = e.phaseFor = K.patience; }
+      if (e.phase === 'wait') {
+        const k = toThread(G, e.lane);
+        if (k !== null && Math.abs(k) <= K.reach && G.thread!.t >= K.calm - EPS) { e.phase = 'open'; e.phaseT = e.phaseFor = K.open; emit('call', { id: e.id, lane: e.lane, time: K.open }); return true; }
+        e.phaseT -= DT;
+        if (e.phaseT > EPS) return true;
+        e.phase = 'late';
+      }
+      if (e.phase === 'late') return K.late * G.spec.f;
+      if (e.phase === 'open') { e.phaseT -= DT; if (e.phaseT > EPS) return true; e.phase = 'seek'; }
+      if (e.phase === 'seek') { const k = toThread(G, e.lane); if (k) { sidestep(G, e, Math.sign(k), K.sidestep); return true; } e.phase = 'run'; }
+      return K.sprint;
+    },
+    hang(G, e, K) { // cocoon: climbs, hangs, falls
+      const f = G.spec.f;
+      if (e.phase === '') { if (e.d > K.hoverAt) return false; e.d = K.hoverAt; e.phase = 'hang'; e.phaseT = e.phaseFor = K.hang / f; return true; }
+      if (e.phase === 'hang') {
+        const before = e.phaseT; e.phaseT -= DT;
+        if (before > K.warn / f && e.phaseT <= K.warn / f) emit('warn', { lane: e.lane, time: K.warn / f, lanes: around(G, e.lane, K.eats) });
+        if (e.phaseT > EPS) return true;
+        e.phase = 'fall'; emit('fall', { lane: e.lane });
+      }
+      return K.fall;
+    },
   };
   function land(G: State, e: Enemy) {
     const K = TABLES.kinds[e.kind];
@@ -295,13 +332,25 @@ export function makeRules(tune: Tune, TABLES: Tables) {
     emit('cut', { lanes: threadLanes(G), lane });
     hopOffHole(G, loseThread(G));
   }
+  /** A cocoon at d = 0 eats its lane and its neighbours, but never the craft's. */
+  function eat(G: State, e: Enemy, K: Kind) {
+    const lanes = around(G, e.lane, K.eats!), hit = lanes.includes(G.craft.lane), covered = threadLanes(G);
+    const eaten = lanes.filter(l => l !== G.craft.lane && !G.holes[l]);
+    G.enemies = G.enemies.filter(o => o !== e && !(o.landed && lanes.includes(o.lane) && o.lane !== G.craft.lane));
+    for (const l of eaten) { G.holes[l] = true; emit('hole', { lane: l, kind: e.kind }); }
+    emit('eat', { lane: e.lane, lanes: eaten });
+    if (hit && G.safeT <= 0) { emit('reach', { kind: e.kind, lane: e.lane }); G.killer = e.kind; loseLife(G, 'REACHED AT THE RIM'); }
+    else if (lanes.some(l => l !== G.craft.lane && covered.includes(l))) cut(G, e.lane);
+  }
   /** An enemy at d = 0. */
   function arrive(G: State, e: Enemy) {
+    const K = TABLES.kinds[e.kind];
+    if (K.eats !== undefined) { eat(G, e, K); return; }
     if (e.lane === G.craft.lane) {
       G.enemies.splice(G.enemies.indexOf(e), 1);
       if (G.safeT > 0) { emit('bounce', { kind: e.kind, lane: e.lane }); return; }
       emit('reach', { kind: e.kind, lane: e.lane });
-      loseLife(G, 'REACHED AT THE RIM');
+      G.killer = e.kind; loseLife(G, 'REACHED AT THE RIM');
       return;
     }
     const threaded = threadLanes(G).includes(e.lane);
@@ -312,6 +361,7 @@ export function makeRules(tune: Tune, TABLES: Tables) {
   const playing = (G: State) => G.mode === 'play';
   function moveEnemies(G: State) {
     for (const e of G.enemies.slice()) {
+      if (!G.enemies.includes(e)) continue; // a cocoon ate its lane in this step
       const K = TABLES.kinds[e.kind];
       e.pd = e.d;
       if (e.slideT > EPS) { e.slideT = Math.max(0, e.slideT - DT); continue; }
@@ -324,13 +374,14 @@ export function makeRules(tune: Tune, TABLES: Tables) {
         }
         continue;
       }
-      if (brains[K.brain](G, e, K as Required<Kind>)) continue;
-      if (e.d <= tune.noRoomAt && !free(G, e.lane, e)) { // no room
+      const own = brains[K.brain](G, e, K as Required<Kind>);
+      if (own === true) continue;
+      if (K.eats === undefined && e.d <= tune.noRoomAt && !free(G, e.lane, e)) { // no room
         const k = nearest(G, e.lane, l => free(G, l, e), -Math.sign(Geo.delta(G.tube, e.lane, G.craft.lane).d));
         if (k) sidestep(G, e, Math.sign(k), tune.noRoomStep);
         continue;
       }
-      e.d -= K.climb * G.spec.f * DT;
+      e.d -= (own === false ? K.climb * G.spec.f : own) * DT;
       if (e.d <= 0) { e.d = 0; arrive(G, e); if (!playing(G)) return; }
     }
   }
@@ -416,6 +467,7 @@ export function makeRules(tune: Tune, TABLES: Tables) {
     }
     G.safeT = Math.max(0, G.safeT - DT); if (G.safeT < EPS) G.safeT = 0;
     if (G.thread) G.thread.t += DT;
+    if (G.reedT > 0) { G.reedT -= DT; if (G.reedT < EPS) { G.reedT = 0; emit('reedEnd', {}); } }
     const net: NetAct[] = (cmd.net || []).slice();
     if (!G.thread && net.length && (net[0] === 'down' || net[0] === 'tap')) netButton(G, net.shift()!); // pin, then stretch, then drop
     steer(G, cmd);
@@ -430,7 +482,7 @@ export function makeRules(tune: Tune, TABLES: Tables) {
     return ev;
   }
 
-  return { create, step, levelSpec, loadLevel, threadLanes, landedAt, holeCount, holesMax, laid, DT,
+  return { create, step, levelSpec, loadLevel, threadLanes, around, landedAt, holeCount, holesMax, laid, DT,
     /** The lanes' enemies a drop would catch now. */
     wouldCatch: (G: State) => { const l = threadLanes(G); return l.length ? G.enemies.filter(e => !e.landed && l.includes(e.lane)) : []; } };
 }

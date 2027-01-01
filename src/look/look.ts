@@ -15,18 +15,18 @@ interface Death { c: Place; t: number; cause: Cause }
 interface Effects {
   scraps: Scrap[]; pops: Pop[]; rays: { to: number; t: number }[]; nets: never[]; holes: boolean[]; lean: number;
   shakeT: number; flash: number; pos: number; recoil: number; tautT: number; dryT: number; pinT: number;
-  death: Death | null; t: number; kickT: number; gainT: number; lifeT: number;
+  death: Death | null; t: number; kickT: number; gainT: number; lifeT: number; reedT: number;
 }
 /** The tube being wiped away. */
-interface Old { tube: Tube; layer: HTMLCanvasElement; holes: boolean[]; U: number; cx: number; cy: number }
+interface Old { tube: Tube; layer: HTMLCanvasElement; room: HTMLCanvasElement | null; sway: Point; holes: boolean[]; U: number; cx: number; cy: number }
 
 /** The picture for one canvas. settings: { reduced }. */
 export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, settings: { reduced: boolean }) {
   const ctx = canvas.getContext('2d', { alpha: false })!;
   let W = 0, H = 0, R = 1, U = 1, cx = 0, cy = 0, tube: Tube = null!, touch = false, pad: Pad = { top: 0, right: 0, bottom: 0, left: 0 }; // no tube until setTube
   const mk = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
-  let layer: HTMLCanvasElement = null!, lg: Brush = null!, old: Old | null = null, baked: number[] = [], cloth: { c: HTMLCanvasElement; W: number; H: number } | null = null;
-  let fx: Effects = { scraps: [], pops: [], rays: [], nets: [], holes: [], lean: 0, shakeT: 0, flash: 0, pos: 0, recoil: 0, tautT: 0, dryT: 0, pinT: 0, death: null, t: 0, kickT: 0, gainT: 0, lifeT: 0 };
+  let layer: HTMLCanvasElement = null!, lg: Brush = null!, room: HTMLCanvasElement | null = null, sway: Point = [0, 0], old: Old | null = null, baked: number[] = [], cloth: { c: HTMLCanvasElement; W: number; H: number } | null = null;
+  let fx: Effects = { scraps: [], pops: [], rays: [], nets: [], holes: [], lean: 0, shakeT: 0, flash: 0, pos: 0, recoil: 0, tautT: 0, dryT: 0, pinT: 0, death: null, t: 0, kickT: 0, gainT: 0, lifeT: 0, reedT: 0 };
 
   // ---- Projection (numbers 2) --------------------------------------------------------------
   /** The tube's own box in shape units: the rim and the far end. */
@@ -47,14 +47,18 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
   /** The tube with the craft's margin round it, on the screen. */
   function tubeBox() { const b = shapeBox(tube), m = tune.touchRim; return { x0: cx + U * (b.x0 - m), x1: cx + U * (b.x1 + m), y0: cy + U * (b.y0 - m), y1: cy + U * (b.y1 + m) }; }
   const persp = (d: number) => 1 / (1 + tune.perspective * d);
-  function pt(p: number[], d: number): Point { const s = persp(d), v = tube.v; return [cx + U * (v[0] + (p[0] - v[0]) * s), cy + U * (v[1] + (p[1] - v[1]) * s)]; }
+  function pt(p: number[], d: number): Point { const s = persp(d), x = tube.v[0] + sway[0], y = tube.v[1] + sway[1]; return [cx + U * (x + (p[0] - x) * s), cy + U * (y + (p[1] - y) * s)]; }
+  /** V on the screen, where it is now. */
+  const vanish = (): Point => [cx + U * (tube.v[0] + sway[0]), cy + U * (tube.v[1] + sway[1])];
+  /** The layers are always drawn with V in its own place. */
+  function still(draw: () => void) { const was = sway; sway = [0, 0]; draw(); sway = was; }
   const edge = (i: number, d: number) => pt(tube.pts[((i % tube.pts.length) + tube.pts.length) % tube.pts.length], d);
   function across(i: number, u: number, d: number) { const a = tube.pts[i], b = tube.pts[(i + 1) % tube.pts.length]; return pt([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], d); }
   const middle = (i: number, d: number) => pt(tube.mids[i], d);
   const bodyAt = (i: number, d: number) => Math.max(touch ? tune.bodyMinTouch : tune.bodyMinPx, Math.min(tune.bodyOfLane * tube.widths[i] * U, tune.bodyMaxU * U) * persp(d));
   /** A place between lanes (a slide): screen point, body width and "up" angle. */
   function place(i: number, d: number, slide: number, dir: number) {
-    const a = middle(i, d), vx = cx + U * tube.v[0], vy = cy + U * tube.v[1]; let x = a[0], y = a[1], w = bodyAt(i, d);
+    const a = middle(i, d), [vx, vy] = vanish(); let x = a[0], y = a[1], w = bodyAt(i, d);
     if (slide > 0) { const j = Geo.lane(tube, i - dir); if (j >= 0) { const b = middle(j, d), k = ease(slide); x += (b[0] - x) * k; y += (b[1] - y) * k; w += (bodyAt(j, d) - w) * k; } }
     return { x, y, w, a: Math.atan2(y - vy, x - vx) + Math.PI / 2 };
   }
@@ -96,7 +100,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     for (const j of [i, i + 1]) { const p = edge(j, 0), q = edge(j, 1); g.strokeStyle = INK.line; g.lineWidth = 1.5; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
     const p = edge(i, 1), q = edge(i + 1, 1); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
   }
-  function bakeAll(weaves: number[]) {
+  function bakeAll(weaves: number[], sways: boolean) {
     layer = mk(W * R, H * R); lg = layer.getContext('2d')!; const g = lg; g.scale(R, R);
     g.fillStyle = INK.room; g.fillRect(0, 0, W, H);
     const reach = Math.max(W, H) * 0.75, lamp = g.createRadialGradient(cx, cy + U * 0.55, U * 0.25, cx, cy + U * 0.45, reach);
@@ -109,19 +113,46 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
       g.strokeStyle = t; g.lineWidth = 1.2; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(m[0], m[1]); g.stroke();
       if (i % 2) { const c = pt([p[0] + 0.012, p[1] + 0.012], -0.15); g.lineWidth = 0.7; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.stroke(); }
     });
-    if (tube.closed) { g.fillStyle = '#05060D'; g.beginPath(); tube.pts.forEach((p, k) => { const q = pt(p, 1); if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); g.fill(); }
+    const vignette = (g: Brush) => { const shade = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.hypot(W, H) * 0.56); shade.addColorStop(0, 'rgba(5,6,14,0)'); shade.addColorStop(1, 'rgba(5,6,14,0.72)'); g.fillStyle = shade; g.fillRect(0, 0, W, H); };
+    room = null; if (sways) { room = mk(W * R, H * R); const q = room.getContext('2d')!; q.drawImage(layer, 0, 0); q.scale(R, R); vignette(q); } // the room without the cloth, to sway it in
+    farEnd(g);
     for (let i = 0; i < tube.n; i++) { baked[i] = Math.min(3, weaves[i]); silk(g, i, baked[i]); }
     if (!tube.closed) { // the loose side edges of an open cloth, hemmed
       for (const j of [0, tube.n]) { const p = edge(j, 0), q = edge(j, 1); g.strokeStyle = '#59639A'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
     }
-    const shade = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.hypot(W, H) * 0.56);
-    shade.addColorStop(0, 'rgba(5,6,14,0)'); shade.addColorStop(1, 'rgba(5,6,14,0.72)'); g.fillStyle = shade; g.fillRect(0, 0, W, H);
+    vignette(g);
+  }
+  function farEnd(g: Brush) { if (!tube.closed) return; g.fillStyle = '#05060D'; g.beginPath(); tube.pts.forEach((p, k) => { const q = pt(p, 1); if (k) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); g.fill(); }
+  /**
+   * The room and the cloth. Where V has moved, each lane's piece of the layer is drawn through one affine transform: a
+   * point of a lane is V (1 - s) + p s, and s falls evenly from the rim to V, so moving V shears the lane and nothing more.
+   */
+  function backdrop() {
+    if (!room || (!sway[0] && !sway[1])) { ctx.drawImage(layer, 0, 0, W, H); return; }
+    ctx.drawImage(room, 0, 0, W, H); farEnd(ctx);
+    const dx = U * sway[0], dy = U * sway[1], V: Point = [cx + U * tube.v[0], cy + U * tube.v[1]];
+    for (let i = 0; i < tube.n; i++) {
+      const a = edge(i, 0), b = edge(i + 1, 0), t = tube.tangents[i]; let nx = -t[1], ny = t[0], h = (V[0] - a[0]) * nx + (V[1] - a[1]) * ny; if (h < 0) { nx = -nx; ny = -ny; h = -h; }
+      let c: Point[] = []; still(() => { c = [a, b, edge(i, 1), edge(i + 1, 1)]; });
+      const x0 = Math.max(0, Math.floor(Math.min(...c.map(p => p[0])) - 3)), y0 = Math.max(0, Math.floor(Math.min(...c.map(p => p[1])) - 3)), w = Math.min(W, Math.max(...c.map(p => p[0])) + 3) - x0, l = Math.min(H, Math.max(...c.map(p => p[1])) + 3) - y0, k = (a[0] * nx + a[1] * ny) / h;
+      ctx.save(); ctx.beginPath(); lanePath(ctx, i, 0, 1); ctx.clip(); ctx.transform(1 + dx * nx / h, dy * nx / h, dx * ny / h, 1 + dy * ny / h, -dx * k, -dy * k);
+      ctx.drawImage(layer, x0 * R, y0 * R, w * R, l * R, x0, y0, w, l); ctx.restore();
+    }
+    ctx.strokeStyle = INK.line; ctx.lineWidth = 2; ctx.beginPath(); // over the seams
+    for (let j = 0; j < tube.pts.length; j++) { const p = edge(j, 0), q = edge(j, 1); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); } ctx.stroke();
+  }
+  /** Where V is on its circle: later levels only, and never with reduced flashing. */
+  function swayNow(G: State, al: number): Point {
+    if (!room || settings.reduced || G.level < tune.swayFrom) return [0, 0];
+    const t = G.levelT + (G.mode === 'play' ? al / 60 : 0), a = TAU * t / tune.swayTime, r = tune.swayU * ease(t / 2);
+    return [Math.cos(a) * r, Math.sin(a) * r];
   }
 
   // ---- Sprites ------------------------------------------------------------------------------------
+  const AGES = 8; // a cocoon darkens in this many steps
   const sprites = new Map<string, HTMLCanvasElement>(), SIZES = [20, 40, 80, 160, 320];
-  function sprite(kind: KindId, frame: number, lit: boolean, hp: number, px: number) {
-    const size = SIZES.find(s => s >= px * R) || 320, key = kind + frame + (lit ? 'l' : '') + '_' + hp + '_' + size;
+  function sprite(kind: KindId, frame: number, lit: boolean, hp: number, px: number, age = 0) {
+    const size = SIZES.find(s => s >= px * R) || 320, key = kind + frame + (lit ? 'l' : '') + '_' + hp + '_' + size + '_' + age;
     let c = sprites.get(key);
     if (!c) {
       c = mk(size * 1.6, size * 1.6); const g = c.getContext('2d')!, color = TABLES.kinds[kind].color;
@@ -129,7 +160,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
       const halo = g.createRadialGradient(0, 0, 0.1, 0, 0, 0.78); halo.addColorStop(0, alpha(color, lit ? 0.7 : 0.38)); halo.addColorStop(1, alpha(color, 0));
       g.fillStyle = halo; g.fillRect(-0.8, -0.8, 1.6, 1.6);
       const f = mk(c.width, c.height), q = f.getContext('2d')!; q.setTransform(g.getTransform());
-      figures[kind](q, color, { frame: frame / motion[kind].frames, lit, hp });
+      figures[kind](q, color, { frame: frame / motion[kind].frames, lit, hp, age: age / AGES });
       q.globalCompositeOperation = 'source-atop'; // folded down the middle, one half turned from the lamp
       const fold = q.createLinearGradient(-0.5, 0, 0.5, 0); fold.addColorStop(0, 'rgba(255,240,210,0.10)'); fold.addColorStop(0.495, 'rgba(255,240,210,0.16)'); fold.addColorStop(0.505, 'rgba(10,6,30,0.34)'); fold.addColorStop(1, 'rgba(10,6,30,0.16)'); q.fillStyle = fold; q.fillRect(-0.8, -0.8, 1.6, 1.6);
       if (size <= 40 * R) { q.fillStyle = alpha(mix(color, '#FFFFFF', 0.25), 0.34); q.fillRect(-0.8, -0.8, 1.6, 1.6); } // far off: more of its light, less of its detail
@@ -137,8 +168,8 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     }
     return c;
   }
-  function figure(g: Brush, kind: KindId, x: number, y: number, w: number, a: number, time: number, o?: { lit?: boolean; hp?: number }) {
-    const m = motion[kind], f = Math.floor((((time * m.pace) % 1) + 1) % 1 * m.frames), c = sprite(kind, f, !!(o && o.lit), o && o.hp !== undefined && TABLES.kinds[kind].hits > 1 ? o.hp : 0, w);
+  function figure(g: Brush, kind: KindId, x: number, y: number, w: number, a: number, time: number, o?: { lit?: boolean; hp?: number; age?: number }) {
+    const m = motion[kind], f = Math.floor((((time * m.pace) % 1) + 1) % 1 * m.frames), c = sprite(kind, f, !!(o && o.lit), o && o.hp !== undefined && TABLES.kinds[kind].hits > 1 ? o.hp : 0, w, Math.round((o?.age ?? 0) * AGES));
     g.save(); g.translate(x, y); g.rotate(a); g.drawImage(c, -w * 0.8, -w * 0.8, w * 1.6, w * 1.6); g.restore();
   }
 
@@ -147,19 +178,24 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     sprites.clear(); ahead = [];
     const px = [1, 0.6, 0.38, 0.22].map(k => tune.bodyMaxU * U * k).concat(tune.bodyMinPx, tune.bodyMinTouch), sizes = [...new Set(px.map(p => SIZES.find(s => s >= p * R) || 320))];
     for (const kind of Object.keys(figures) as KindId[]) for (const size of sizes) for (let f = 0; f < motion[kind].frames; f++) {
-      const hits = TABLES.kinds[kind].hits; for (let hp = hits > 1 ? hits : 0; hp >= (hits > 1 ? 1 : 0); hp--) ahead.push([kind, f, false, hp, size / R]);
-      if (kind === 'L') ahead.push([kind, f, true, 0, size / R]);
+      const hits = TABLES.kinds[kind].hits; for (let hp = hits > 1 ? hits : 0; hp >= (hits > 1 ? 1 : 0); hp--) for (let age = 0; age <= (kind === 'C' ? AGES : 0); age++) ahead.push([kind, f, false, hp, size / R, age]);
+      if (kind === 'L' || kind === 'E') ahead.push([kind, f, true, 0, size / R]);
     }
     ahead.reverse();
   }
 
   // ---- Craft: a weaver's shuttle ------------------------------------------------------------------
   /** In its own frame: x along the rim, -y toward the tube. L long, D deep, aim: nozzle turn. */
-  function shuttle(g: Brush, L: number, D: number, o: { nozzle?: boolean; aim?: number; recoil?: number; thread?: number }) {
+  function shuttle(g: Brush, L: number, D: number, o: { nozzle?: boolean; aim?: number; recoil?: number; thread?: number; reeds?: number }) {
     const x = L / 2, y = D / 2;
     g.lineJoin = 'round';
     if (o.nozzle !== false) {
-      g.save(); g.rotate(o.aim || 0); const k = (o.recoil || 0) * D * 0.22;
+      const k = (o.recoil || 0) * D * 0.22;
+      if (o.reeds) for (const s of [-1, 1]) { // Triple Reed: a lit reed on each side
+        g.save(); g.translate(s * L * 0.27, 0); g.rotate((o.aim || 0) + s * 0.1); g.beginPath(); g.moveTo(-D * 0.17, 0); g.lineTo(-D * 0.1, -D * 0.95 * o.reeds + k); g.lineTo(D * 0.1, -D * 0.95 * o.reeds + k); g.lineTo(D * 0.17, 0); g.closePath();
+        g.fillStyle = INK.shot; g.fill(); g.strokeStyle = '#2A1A18'; g.lineWidth = Math.max(1, D * 0.07); g.stroke(); g.restore();
+      }
+      g.save(); g.rotate(o.aim || 0);
       g.beginPath(); g.moveTo(-D * 0.24, 0); g.lineTo(-D * 0.13, -D * 0.92 + k); g.lineTo(D * 0.13, -D * 0.92 + k); g.lineTo(D * 0.24, 0); g.closePath();
       g.fillStyle = '#C79A5B'; g.fill(); g.strokeStyle = '#2A1A18'; g.lineWidth = Math.max(1, D * 0.07); g.stroke();
       g.beginPath(); g.moveTo(-D * 0.17, -D * 0.84 + k); g.lineTo(D * 0.17, -D * 0.84 + k); g.strokeStyle = INK.craft; g.lineWidth = Math.max(1.5, D * 0.12); g.stroke();
@@ -180,7 +216,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     let m = tube.mids[i], o = out(i), w = bodyAt(i, 0);
     if (k > 0.001 && j >= 0) { const b = tube.mids[j], q = out(j); m = [m[0] + (b[0] - m[0]) * k, m[1] + (b[1] - m[1]) * k] as Point; o = [o[0] + (q[0] - o[0]) * k, o[1] + (q[1] - o[1]) * k]; const l = Math.hypot(o[0], o[1]) || 1; o = [o[0] / l, o[1] / l]; w += (bodyAt(j, 0) - w) * k; }
     const p = pt(m, 0), D = 0.11 * U, off = D * 0.5 + U * 0.022, x = p[0] + o[0] * off, y = p[1] + o[1] * off;
-    const a = Math.atan2(o[1], o[0]) - Math.PI / 2, vx = cx + U * tube.v[0], vy = cy + U * tube.v[1];
+    const a = Math.atan2(o[1], o[0]) - Math.PI / 2, [vx, vy] = vanish();
     let aim = Math.atan2(vy - y, vx - x) + Math.PI / 2 - a; aim = Math.atan2(Math.sin(aim), Math.cos(aim));
     return { x, y, a, aim: Math.max(-1.1, Math.min(1.1, aim)), out: o, L: 1.1 * w, D, rim: p };
   }
@@ -243,6 +279,14 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     ctx.beginPath(); poly(ctx, e.lane, [[0.06, 0], [0.94, 0], [0.5, tip]]); ctx.fillStyle = 'rgba(6,5,12,0.8)'; ctx.fill(); ctx.strokeStyle = INK.amber; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.beginPath(); poly(ctx, e.lane, [[0.5 - 0.42 * k, tip * (1 - k)], [0.5 + 0.42 * k, tip * (1 - k)], [0.5, tip]]); ctx.fillStyle = INK.amber; ctx.fill();
   }
+  /** The lanes a cocoon is about to eat: a dashed mark along the rim, and teeth. */
+  function drawDoom(lanes: number[]) {
+    for (const i of lanes) {
+      const a = across(i, 0.06, 0.03), b = across(i, 0.94, 0.03); ctx.lineCap = 'butt';
+      ctx.beginPath(); poly(ctx, i, [[0, 0], [1, 0], [1, 0.07], [0, 0.07]]); ctx.fillStyle = 'rgba(6,5,12,0.4)'; ctx.fill();
+      ctx.setLineDash([U * 0.04, U * 0.025]); ctx.strokeStyle = TABLES.kinds.C.color; ctx.lineWidth = Math.max(4, U * 0.026); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
   function cord(points: number[][], width: number) {
     const line = () => { ctx.beginPath(); points.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); };
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -301,7 +345,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
   // ---- What the rules told -----------------------------------------------------------------------------
   function onEvent(e: GameEvent, G: State) {
     const scraps = () => Math.round(tune.scraps * (settings.reduced ? 0.5 : 1));
-    if (e.type === 'tube') { const was = tube && e.level > 1 ? { tube, layer, holes: fx.holes, U, cx, cy } : null; setTube(G); old = was; fx.nets = []; }
+    if (e.type === 'tube') { const was = tube && e.level > 1 ? { tube, layer, room, sway, holes: fx.holes, U, cx, cy } : null; setTube(G); old = was; fx.nets = []; }
     else if (e.type === 'kill' || e.type === 'burst') {
       const p = middle(e.lane, e.d), w = bodyAt(e.lane, e.d), c = TABLES.kinds[e.kind].color; tear(p[0], p[1], Math.max(18, w), c, scraps());
       if (e.type === 'kill') { pop(p[0], p[1], String(e.points), textSize(1), mix(c, '#FFFFFF', 0.4)); fx.gainT = 0.2; }
@@ -316,6 +360,8 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     else if (e.type === 'taut') fx.tautT = 0.2;
     else if (e.type === 'dry') fx.dryT = 0.3;
     else if (e.type === 'cut') for (const l of e.lanes) { const p = middle(l, 0); tear(p[0], p[1], U * 0.14, INK.thread, Math.max(2, scraps() >> 1), 0.8); }
+    else if (e.type === 'reed') { const v = vanish(); pop(v[0], Math.max(pad.top + textSize(6), v[1]), 'TRIPLE REED', textSize(1.4), INK.shot); fx.reedT = 0.25; }
+    else if (e.type === 'eat') { const p = middle(e.lane, 0.02); tear(p[0], p[1], U * 0.3, TABLES.kinds.C.color, scraps(), 1.1); }
     else if (e.type === 'hole') { const p = middle(e.lane, 0.03); tear(p[0], p[1], U * 0.17, '#5B659B', scraps()); }
     else if (e.type === 'mend') for (const l of e.lanes) { const p = middle(l, 0.03); pop(p[0], p[1], 'MENDED', textSize(1), INK.thread); }
     else if (e.type === 'death') { const c = craftPlace(); fx.death = { c, t: 0, cause: e.cause }; tear(c.x, c.y, U * 0.24, INK.craft, scraps(), 1.1); if (!settings.reduced) fx.shakeT = tune.shakeTime; }
@@ -326,7 +372,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
   function step(G: State | null) {
     const dt = 1 / 60; fx.t += dt;
     for (let i = 0; i < 2 && ahead.length; i++) sprite(...ahead.pop()!);
-    for (const k of ['shakeT', 'flash', 'tautT', 'dryT', 'pinT', 'gainT', 'lifeT'] as const) fx[k] = Math.max(0, fx[k] - dt);
+    for (const k of ['shakeT', 'flash', 'tautT', 'dryT', 'pinT', 'gainT', 'lifeT', 'reedT'] as const) fx[k] = Math.max(0, fx[k] - dt);
     fx.recoil *= 0.72;
     for (const s of fx.scraps) s.t += dt; fx.scraps = fx.scraps.filter(s => s.t < s.life);
     for (const p of fx.pops) p.t += dt; fx.pops = fx.pops.filter(p => p.t < tune.popTime);
@@ -336,19 +382,19 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     fx.holes = G.holes;
     if (!fx.death) { let d = G.craft.lane - fx.pos; if (tube.closed) { d = ((d % tube.n) + tube.n) % tube.n; if (d > tube.n / 2) d -= tube.n; } fx.pos += d * (1 - Math.pow(0.04, dt / tune.catchUp)); if (Math.abs(d) < 0.004) fx.pos = G.craft.lane; fx.lean = d; }
     for (let i = 0; i < tube.n; i++) { // a fall is woven into the layer once its net is through
-      const want = Math.min(3, G.weave[i] - G.nets.reduce((s, n) => s + (n.lanes.includes(i) ? 1 : 0), 0)); if (want !== baked[i] && want >= 0) { baked[i] = want; silk(lg, i, want); }
+      const want = Math.min(3, G.weave[i] - G.nets.reduce((s, n) => s + (n.lanes.includes(i) ? 1 : 0), 0)); if (want !== baked[i] && want >= 0) { baked[i] = want; still(() => silk(lg, i, want)); }
     }
   }
-  function setTube(G: State) { tube = G.tube; frameTube(); fx.pos = G.craft.lane; fx.lean = 0; fx.holes = G.holes; fx.rays = []; fx.death = null; baked = []; bakeAll(G.weave); }
+  function setTube(G: State) { tube = G.tube; frameTube(); fx.pos = G.craft.lane; fx.lean = 0; fx.holes = G.holes; fx.rays = []; fx.death = null; baked = []; sway = [0, 0]; bakeAll(G.weave, G.level >= tune.swayFrom); }
 
   // ---- The whole play picture ------------------------------------------------------------------------------
   /** o: { craft: false to leave it out, prompt: a function that draws the prompt } */
   function play(G: State, R_: Rules, al: number, o?: { craft?: boolean; prompt?: (() => void) | null }) {
     o = o || {}; const t = fx.t; if (G.mode === 'dying') al = 1; // everything stands still
     ctx.setTransform(R, 0, 0, R, 0, 0);
-    ctx.drawImage(layer, 0, 0, W, H);
+    sway = swayNow(G, al); backdrop();
     ctx.save();
-    if (fx.shakeT > 0 && !settings.reduced) { const k = tune.shakePx * fx.shakeT / tune.shakeTime; ctx.translate(Math.sin(t * 190) * k, Math.cos(t * 230) * k * 0.7); ctx.drawImage(layer, 0, 0, W, H); }
+    if (fx.shakeT > 0 && !settings.reduced) { const k = tune.shakePx * fx.shakeT / tune.shakeTime; ctx.translate(Math.sin(t * 190) * k, Math.cos(t * 230) * k * 0.7); backdrop(); }
     const lanes = R_.threadLanes(G), caught = new Set(R_.wouldCatch(G)), craft = G.craft.lane, pc = craftPlace();
     for (const n of G.nets) for (const l of n.lanes) weave(ctx, l, Math.min(3, baked[l] + 1), Math.min(1, n.d + al / 60 / tune.netFall));
     if (o.craft !== false) { // the lane the gun looks down: a little lamp light, and the notch at its far end
@@ -360,6 +406,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     const near = G.enemies.some(e => !e.landed && e.lane === craft && e.d < tune.chevronAt);
     for (let i = 0; i < tube.n; i++) if (G.holes[i]) drawHole(i, G.holes);
     for (const e of G.enemies) if (e.landed) drawGnaw(e);
+    for (const e of G.enemies) if (e.phase === 'fall' || (e.phase === 'hang' && e.phaseT <= TABLES.kinds[e.kind].warn! / G.spec.f)) drawDoom(R_.around(G, e.lane, TABLES.kinds[e.kind].eats!));
     if (near && G.mode === 'play') for (const d of [0.05, 0.13]) { ctx.beginPath(); [[0.14, d + 0.045], [0.5, d], [0.86, d + 0.045]].forEach((p, k) => { const q = across(craft, p[0], p[1]); if (k) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt'; ctx.strokeStyle = '#1B0E08'; ctx.lineWidth = U * 0.045 * persp(d) + 3; ctx.stroke(); ctx.strokeStyle = INK.amber; ctx.lineWidth = U * 0.03 * persp(d) + 1; ctx.stroke(); }
     const list = G.enemies.slice().sort((a, b) => b.d - a.d);
     for (const e of list) {
@@ -368,9 +415,13 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
       const q = place(e.lane, Math.max(0, Math.min(1, d)), e.slideFor ? Math.max(0, e.slideT - al / 60) / e.slideFor : 0, e.slideDir);
       let time = t + e.id * 0.37, a = q.a;
       if (e.kind === 'M' && !e.landed) { a += Math.sin(time * 5) * 0.13; q.x += Math.cos(q.a) * Math.sin(time * 3.1) * q.w * 0.05; q.y += Math.sin(q.a) * Math.sin(time * 3.1) * q.w * 0.05; }
+      if (e.phase === 'hang') { const gone = e.phaseFor - e.phaseT; if (!settings.reduced) q.w *= 1 + 0.06 * Math.sin(TAU * (0.5 + 0.11 * gone) * gone); // it pulses faster and faster
+        ctx.strokeStyle = alpha(TABLES.kinds.C.color, 0.5); ctx.lineWidth = 1.2; ctx.beginPath(); for (const s of [0, 1]) { const p = across(e.lane, s, Math.max(0, d - 0.07)); ctx.moveTo(p[0], p[1]); ctx.lineTo(q.x + Math.sin(q.a) * q.w * 0.36, q.y - Math.cos(q.a) * q.w * 0.36); } ctx.stroke(); }
+      if (e.kind === 'E' && !e.landed) a += e.phase === 'run' ? Math.sin(time * 24) * 0.1 : e.phase === 'wait' ? Math.sin(time * 1.7) * 0.28 : Math.sin(time * 9) * 0.07; // looks about while it waits, scuttles when it runs
+      if (e.phase === 'run' || e.phase === 'fall') { const far = middle(e.lane, d + 0.16), g = ctx.createLinearGradient(q.x, q.y, far[0], far[1]), c = TABLES.kinds[e.kind].color; g.addColorStop(0, alpha(c, 0.6)); g.addColorStop(1, alpha(c, 0)); ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineWidth = q.w * 0.3; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(far[0], far[1]); ctx.stroke(); } // the trail of its rush
       if (e.landed) { time = t * 2; if (!settings.reduced) a += Math.sin(t * 31 + e.id) * 0.05; }
-      const lit = e.phase === 'light' && e.slideT <= 0; if (lit) q.w *= tune.litSize;
-      figure(ctx, e.kind, q.x, q.y, q.w, a, time, { lit, hp: e.hp });
+      const lit = (e.phase === 'light' && e.slideT <= 0) || e.phase === 'open' || e.phase === 'seek' || e.phase === 'run'; if (lit) q.w *= tune.litSize;
+      figure(ctx, e.kind, q.x, q.y, q.w, a, time, { lit, hp: e.hp, age: e.phase === 'hang' ? 1 - e.phaseT / e.phaseFor : e.phase === 'fall' ? 1 : 0 });
       if (caught.has(e)) bracket(q.x, q.y, q.w, q.a);
     }
     for (const n of G.nets) {
@@ -407,9 +458,14 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     const lean = Math.max(-1.5, Math.min(1.5, fx.lean || 0)), stretch = 1 + Math.abs(lean) * 0.12;
     rig(); // pips: the spool, behind the craft
     const step = c.L / 9.5; for (let i = 0; i < tune.spoolMax; i++) { const x = (i - (tune.spoolMax - 1) / 2) * step, y = c.D * 0.5 + U * 0.028, full = i < G.spool, out = !full && i < G.spool + laid, r = Math.max(2.4, U * 0.0125) * (full && fx.gainT > 0 && i === G.spool - 1 ? 1.9 : 1); ctx.beginPath(); ctx.moveTo(x, y - r * 1.35); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r * 1.35); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fillStyle = full ? INK.thread : '#1A1E36'; ctx.fill(); ctx.strokeStyle = out ? INK.thread : full ? '#0B2D2A' : fx.dryT > 0 ? INK.amber : '#59608A'; ctx.lineWidth = 1.2; ctx.stroke(); }
+    if (G.reedT > 0) { // Triple Reed's time: a lit bar behind the craft that burns down from both ends; in the last seconds a dashed one
+      const full = tune.reedTime, k = G.reedT / full, y = c.D * 0.5 + U * 0.062, half = c.L * 0.5, end = G.reedT <= tune.reedWarn, w = Math.max(4, U * 0.02) * (fx.reedT > 0 ? 1.6 : 1);
+      ctx.lineCap = 'butt'; ctx.strokeStyle = '#1A1020'; ctx.lineWidth = w + 3; ctx.beginPath(); ctx.moveTo(-half - 1.5, y); ctx.lineTo(half + 1.5, y); ctx.stroke(); ctx.strokeStyle = '#5A4A38'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(-half, y); ctx.lineTo(half, y); ctx.stroke();
+      if (end) ctx.setLineDash([w, w * 0.6]); ctx.strokeStyle = end ? INK.amber : INK.shot; ctx.beginPath(); ctx.moveTo(-half * k, y); ctx.lineTo(half * k, y); ctx.stroke(); ctx.setLineDash([]);
+    }
     if (safe) { ctx.setLineDash([2, 6]); ctx.lineCap = 'round'; ctx.lineWidth = 2.5; ctx.strokeStyle = INK.craft; ctx.beginPath(); ctx.ellipse(0, 0, c.L * 0.68, c.D * 1.5, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = settings.reduced ? 0.8 : 0.72 + 0.28 * Math.sin(fx.t * TAU * 1.2); }
     if (fx.flash > 0 && !G.thread) { ctx.save(); ctx.rotate(c.aim); const k = Math.min(1, fx.flash / 0.08) * 0.8, h = ctx.createRadialGradient(0, -c.D * 1.1, 0, 0, -c.D * 1.1, c.D * 0.9); h.addColorStop(0, `rgba(255,240,190,${0.85 * k})`); h.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = h; ctx.fillRect(-c.D, -c.D * 2.1, c.D * 2, c.D * 2); ctx.restore(); }
-    ctx.translate(0, fx.recoil * c.D * 0.1); ctx.scale(stretch, 1 - Math.abs(lean) * 0.07); shuttle(ctx, c.L, c.D, { aim: c.aim, recoil: fx.recoil, thread: G.spool });
+    ctx.translate(0, fx.recoil * c.D * 0.1); ctx.scale(stretch, 1 - Math.abs(lean) * 0.07); shuttle(ctx, c.L, c.D, { aim: c.aim, recoil: fx.recoil, thread: G.spool, reeds: G.reedT > 0 ? 1 : 0 });
     ctx.restore();
     if (count > 0) { const size = textSize(1.5 + Math.min(8, count) * 0.1), far = U * 0.20 + size * 0.3; let x = c.x + c.out[0] * far, y = c.y + c.out[1] * far; if (x < size || x > W - size) { x = Math.max(size, Math.min(W - size, x)); y -= size * 1.6; } if (y > H - size) { y = H - size * 0.8; x += c.L * 0.5 + size * 1.1; } outlined('\u00d7' + count, x, y, size, INK.thread); }
   }
@@ -432,8 +488,8 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
   function drawWipe(G: State, al: number) {
     const k = (G.modeT + al / 60 - tune.changeHold) / tune.wipeTime; if (k >= 1) return;
     const c = clothStrip(), w = c.width / R, e = k * k * (3 - 2 * k), x = -w + (W + w) * e;
-    ctx.save(); ctx.beginPath(); ctx.rect(x + w / 2, 0, W, H); ctx.clip(); ctx.drawImage(old!.layer, 0, 0, W, H);
-    const now = { tube, U, cx, cy }; ({ tube, U, cx, cy } = old!); for (let i = 0; i < tube.n; i++) if (old!.holes[i]) drawHole(i, old!.holes); drawRim(old!.holes); ({ tube, U, cx, cy } = now); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(x + w / 2, 0, W, H); ctx.clip();
+    const now = { tube, U, cx, cy, layer, room, sway }; ({ tube, U, cx, cy, layer, room, sway } = old!); backdrop(); for (let i = 0; i < tube.n; i++) if (old!.holes[i]) drawHole(i, old!.holes); drawRim(old!.holes); ({ tube, U, cx, cy, layer, room, sway } = now); ctx.restore();
     const s = ctx.createLinearGradient(x + w - 20, 0, x + w + 46, 0); s.addColorStop(0, 'rgba(0,0,0,0.6)'); s.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = s; ctx.fillRect(x + w - 20, 0, 70, H);
     ctx.drawImage(c, x, 0, w, H);
   }

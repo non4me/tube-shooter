@@ -3,7 +3,8 @@ import type { KindId } from '../game/types';
 import { INK, TAU, mix } from './palette';
 
 export type Brush = CanvasRenderingContext2D;
-export interface Pose { frame: number; lit?: boolean; hp?: number }
+/** age: 0..1, how far a cocoon's time has run. */
+export interface Pose { frame: number; lit?: boolean; hp?: number; age?: number }
 
 // o: frame 0..1 through its movement, lit, hp. Add a kind: add a function here and a line in data/tables.json.
 function lantern(g: Brush, color: string, r: number, glow?: boolean) { // light behind coloured paper
@@ -77,7 +78,28 @@ export const figures: Record<KindId, (g: Brush, color: string, o: Pose) => void>
       g.beginPath(); g.ellipse(x, p[1], 0.062, 0.05, (i % 2 ? 1 : -1) * 0.5, 0, TAU); g.fillStyle = lit ? mix(color, '#FFFFFF', 0.45) : INK.paper; g.fill();
     }
   },
+  E(g, color, o) { // a slim ringed body, large open pincers toward the rim; lit: pincers wide and white-hot
+    const edge = mix(color, '#FFFFFF', o.lit ? 0.75 : 0.42), gape = o.lit ? 1.5 : 0.86 + 0.14 * Math.sin(o.frame * TAU), step = Math.sin(o.frame * TAU) * 0.04, legs: number[][] = [];
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const k = step * (i % 2 ? s : -s), y = 0.03 + i * 0.1; legs.push([s * 0.06, y, s * 0.19, y - 0.05 + k, s * 0.25, y + 0.06 + k]); }
+    strokes(g, INK.paper, 0.075, legs); strokes(g, color, 0.032, legs);
+    for (const s of [-1, 1]) { // one arm of the pincers: thick at the root, hooked at the tip
+      const w = s * gape; g.save(); g.translate(s * 0.03, -0.08);
+      cutout(g, () => { g.moveTo(0, 0); g.bezierCurveTo(w * 0.24, -0.02, w * 0.33, -0.2, w * 0.2, -0.38); g.lineTo(w * 0.1, -0.41); g.bezierCurveTo(w * 0.17, -0.24, w * 0.15, -0.1, -s * 0.02, -0.08); g.closePath(); }, lantern(g, color, 0.5, o.lit), edge, 0.03);
+      g.restore();
+    }
+    strokes(g, edge, 0.02, [[-0.03, 0.42, -0.1, 0.49], [0.03, 0.42, 0.1, 0.49]]);
+    for (let i = 5; i >= 0; i--) { const y = -0.06 + i * 0.087, w = 0.085 - Math.abs(i - 2) * 0.008; cutout(g, () => { g.ellipse(0, y, w, 0.062, 0, 0, TAU); }, mix(color, INK.paper, i % 2 ? 0.45 : 0.25), edge, 0.018); }
+  },
+  C(g, color, o) { // an upright spindle hung on two threads; belts are the hits left; it darkens from the top
+    const edge = mix(color, '#FFFFFF', 0.5), age = o.age || 0, body = () => { g.moveTo(0, -0.4); g.bezierCurveTo(0.1, -0.33, 0.25, -0.16, 0.25, 0.03); g.bezierCurveTo(0.25, 0.24, 0.1, 0.38, 0, 0.47); g.bezierCurveTo(-0.1, 0.38, -0.25, 0.24, -0.25, 0.03); g.bezierCurveTo(-0.25, -0.16, -0.1, -0.33, 0, -0.4); g.closePath(); };
+    const hung = [[0, -0.37, -0.3, -0.49], [0, -0.37, 0.3, -0.49]]; strokes(g, INK.paper, 0.07, hung); strokes(g, edge, 0.026, hung);
+    cutout(g, body, mix(color, '#FFFFFF', 0.25), edge, 0.034);
+    g.save(); g.beginPath(); body(); g.clip();
+    if (age > 0) { const y = -0.42 + 0.9 * age; g.fillStyle = '#3A1630'; g.fillRect(-0.3, -0.5, 0.6, y + 0.5); strokes(g, '#FFB347', 0.045, [[-0.3, y, 0.3, y]]); }
+    for (let i = 0; i < 3; i++) if (i < (o.hp ?? 3)) { const y = -0.1 + i * 0.16; strokes(g, INK.paper, 0.05, [[-0.27, y - 0.05, 0, y + 0.03, 0.27, y - 0.05]]); }
+    g.restore(); g.beginPath(); body(); g.strokeStyle = edge; g.lineWidth = 0.03; g.stroke();
+  },
 };
 /** Frames and their pace, the kind's own way of moving. */
 export const motion: Record<KindId, { frames: number; pace: number }> = {
-  M: { frames: 8, pace: 5.5 }, L: { frames: 4, pace: 0.9 }, S: { frames: 10, pace: 2.6 }, W: { frames: 6, pace: 1.3 } };
+  M: { frames: 8, pace: 5.5 }, L: { frames: 4, pace: 0.9 }, S: { frames: 10, pace: 2.6 }, W: { frames: 6, pace: 1.3 }, E: { frames: 6, pace: 1.1 }, C: { frames: 1, pace: 1 } };

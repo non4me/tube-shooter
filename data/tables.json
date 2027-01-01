@@ -15,7 +15,9 @@
     "M": {"name":"Miller","brain":"climb","climb":0.15,"hits":1,"gnaw":2.5,"points":50,"color":"#B79CFF","note":"A4"},
     "L": {"name":"Lacewing","brain":"hover","climb":0.2,"hits":1,"gnaw":2.5,"points":100,"color":"#8FE36B","note":"C5","hoverAt":0.5,"rounds":3,"light":0.6,"sidestep":0.3,"rest":1},
     "S": {"name":"Silverfish","brain":"dodge","climb":0.19,"hits":1,"gnaw":1.5,"points":150,"color":"#A9D4FF","note":"E5","sees":0.18,"sidestep":0.18,"ready":0.8},
-    "W": {"name":"Weevil","brain":"climb","climb":0.1,"hits":8,"gnaw":3.5,"points":200,"color":"#FF9A3D","note":"A3","push":0.04,"pushMax":0.95}
+    "W": {"name":"Weevil","brain":"climb","climb":0.1,"hits":8,"gnaw":3.5,"points":200,"color":"#FF9A3D","note":"A3","push":0.04,"pushMax":0.95},
+    "E": {"name":"Earwig","brain":"lure","climb":0.1,"hits":1,"gnaw":2.5,"points":150,"color":"#FF5A4D","note":"G4","hoverAt":0.7,"calm":0.4,"reach":3,"open":0.3,"sidestep":0.12,"sprint":0.7,"patience":10,"late":0.15},
+    "C": {"name":"Cocoon","brain":"hang","climb":0.25,"hits":3,"gnaw":1,"points":250,"color":"#E9DCC0","note":"D4","hoverAt":0.6,"hang":7,"warn":2,"fall":1,"eats":1}
   },
   "levels": [
     {"f":1,"gap":2.3,"spits":0,"groups":"M M MMM M MM M MMM MM M MMM","place":{"0":2,"2":0}},
@@ -28,6 +30,10 @@
     {"f":1.61,"gap":1.6,"spits":5,"groups":"MMMM WW SMS LL MMM MSM WLW MMM SS MMMM LML MM WS MMM LL SMS WM MMMM SS MLM MMM WL"},
     {"f":1.68,"gap":1.5,"spits":5,"groups":"MLM SSS MMM WM MMMM LL SMS WW MMM MLM SS MMMM WLM MMM SMS LL MMMM WSW MMM LML SS MMMM WM MLM"},
     {"f":1.75,"gap":1.4,"spits":6,"groups":"MMMM LWL SSS MMM WMW MLM MMMM SS LL WW MMMM SMS MLM MMM WSW MMMM LML SSS MMMM WLW MSM LL MMMM WW SMS MMMM"}
+  ],
+  "changes": [
+    {"from":6,"groups":[3,9],"first":"E"},
+    {"from":7,"groups":[6,14],"token":"C"}
   ],
   "lateFrom": 6,
   "lateCycle": 5,
