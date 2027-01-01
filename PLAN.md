@@ -41,6 +41,8 @@ billed on the subscription. A stage that hits its cap stops and is re-planned, n
 - Played in browsers of computers AND mobile devices: «желательно что бы был детктор и управление переключалось на удобный
   режим в зависимости от того на каком устройстве игра запущена мобильном или компьюетере». So: the device is detected at the
   start, the layout and controls switch to the mode that suits it, and a device with both follows the input in use.
+- «если есть мышь использовать ее в приоритете» (TG 9849): a device that has a mouse (any fine pointer) starts in mouse mode even with a
+  touch screen; touch and keys still work there, and a single touch does not switch the layout away from the mouse.
 
 ## State
 - [x] 0 Study and plan
