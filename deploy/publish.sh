@@ -3,7 +3,7 @@
 # A release is a new folder, swapped in by a rename of the `current` link; the last 5 are kept. Proved by reading it back.
 set -euo pipefail
 SRC="${1:?folder with index.html}"; [ -s "$SRC/index.html" ] || { echo "no index.html in $SRC" >&2; exit 2; }
-cd "$(dirname "$0")"; HOST="${DEPLOY_HOST:-castle-wg}"; D=/opt/www/sites/arcade; R=$(date -u +%Y%m%dT%H%M%SZ)
+SRC=$(cd "$SRC" && pwd); cd "$(dirname "$0")"; HOST="${DEPLOY_HOST:-castle-wg}"; D=/opt/www/sites/arcade; R=$(date -u +%Y%m%dT%H%M%SZ)
 ssh "$HOST" "mkdir -p $D/conf $D/site/releases/$R"
 scp -q docker-compose.yml "$HOST:$D/docker-compose.yml"; scp -q default.conf "$HOST:$D/conf/default.conf"
 FILES=$(cd "$SRC" && find . -type f ! -path './evidence/*' ! -name '*.mjs' ! -name '*.md' ! -name '*.yaml' ! -name '.*' | sort)

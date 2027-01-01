@@ -49,7 +49,7 @@ billed on the subscription. A stage that hits its cap stops and is re-planned, n
 - [x] 1 Foundation
 - [x] 2 Design: Hollow Loom, critic's 10 findings applied
 - [x] 3 First build: played in Chrome by the coordinator, 59.8 fps, no console errors
-- [ ] 4 Review and fixes
+- [x] 4 Review and fixes: 5 findings and the device modes; live at arcade.troyanenko.com since 2027-01-01 12:24Z
 - [ ] 5 Grow
 - [ ] 6 Content
 - [ ] 7 Balance and polish
