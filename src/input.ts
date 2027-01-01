@@ -98,6 +98,7 @@ export function listen(to: Actions): void {
     if (!c || /^(Shift|Control|Alt|Meta|Audio|Volume|Browser|Power)/.test(c)) return; // no key of a game
     setMode('mouse'); held.add(c); app.device = 'keys';
     if (c === 'KeyM') { actions.act('sound'); return; }
+    if (c === 'KeyN') { actions.act('music'); return; }
     if (c === 'KeyF') { actions.act('flash'); return; }
     if (DIRS[c]) { keys.dirs.push({ c, name: DIRS[c] }); if (app.scene === 'play') pressDir(DIRS[c]); return; }
     if (app.scene === 'title') { if (c === 'Enter' || c === 'Space') actions.startRun(); }

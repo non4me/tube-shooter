@@ -4,6 +4,7 @@ import { TABLES, tune } from './config';
 import { makeRules } from './game/rules';
 import type { GameEvent, State } from './game/types';
 import { makeLook } from './look/look';
+import { makeMusic } from './music';
 import { makeSound } from './sound';
 
 export type Scene = 'title' | 'play' | 'pause' | 'over' | 'figures';
@@ -15,19 +16,20 @@ export const STEP = 1 / 60;
 export const canvas = document.getElementById('game') as HTMLCanvasElement;
 
 const SAVE = 'hollow-loom.v1';
-export const settings = { sound: true, reduced: typeof window.matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
+export const settings = { sound: true, music: true, reduced: typeof window.matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches };
 export const kept = { best: 0 };
 try {
   const s = JSON.parse(localStorage.getItem(SAVE) || '{}');
   if (Number.isFinite(s.best)) kept.best = s.best;
   if (typeof s.sound === 'boolean') settings.sound = s.sound;
+  if (typeof s.music === 'boolean') settings.music = s.music;
   if (typeof s.reduced === 'boolean') settings.reduced = s.reduced;
 } catch { /* the game runs without it */ }
-export function save(): void { try { localStorage.setItem(SAVE, JSON.stringify({ best: kept.best, sound: settings.sound, reduced: settings.reduced })); } catch { /* refused */ } }
+export function save(): void { try { localStorage.setItem(SAVE, JSON.stringify({ best: kept.best, sound: settings.sound, music: settings.music, reduced: settings.reduced })); } catch { /* refused */ } }
 
-export const rules = makeRules(tune, TABLES), look = makeLook(canvas, tune, TABLES, settings), sound = makeSound(tune);
-sound.setOn(settings.sound);
-addEventListener('tune', () => sound.refresh()); // the tweak panel (an add-on) moved a value
+export const rules = makeRules(tune, TABLES), look = makeLook(canvas, tune, TABLES, settings), sound = makeSound(tune), music = makeMusic(tune, sound.audio);
+sound.setOn(settings.sound); music.setOn(settings.music);
+addEventListener('tune', () => { sound.refresh(); music.refresh(); }); // the tweak panel (an add-on) moved a value
 
 // The mode is the layout (numbers 3): any fine pointer means a mouse, and a mouse comes first. Use corrects a wrong report.
 export const finePointer: Pick<MediaQueryList, 'matches'> & Partial<MediaQueryList> = typeof window.matchMedia === 'function' ? matchMedia('(any-pointer: fine)') : { matches: true };

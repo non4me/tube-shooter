@@ -6,7 +6,7 @@ import type { Command, GameEvent, KindId, State } from './game/types';
 import { clock, install, manual, params, type GameHook } from './hook';
 import { command, forgetTarget, ignore, listen, moved, newTube } from './input';
 import { act, drawFrame, keepBest, newSeed, pause, startRun, titleState } from './screens';
-import { app, look, rules, settings, sound, STEP, type Scene } from './session';
+import { app, kept, look, music, rules, settings, sound, STEP, type Scene } from './session';
 
 // ---- What happened: sounds, prompts -------------------------------------------------------------------
 function heard(e: GameEvent, cmd: Command): void {
@@ -51,9 +51,11 @@ let last = 0, acc = 0;
 function tick(): void {
   const t = clock.now(); acc += Math.min(t - last, 0.25); last = t; // a stall never fast-forwards the game
   while (acc >= STEP) { step(); acc -= STEP; }
-  awake.want(app.scene === 'play'); drawFrame(acc / STEP);
+  hum(); awake.want(app.scene === 'play'); drawFrame(acc / STEP);
 }
 const awake = makeAwake(navigator as Parameters<typeof makeAwake>[0]);
+/** The loom beats while a run is played. */
+const hum = () => music.update({ playing: app.scene === 'play', level: app.G.level, thread: !!app.G.thread });
 function frame(): void { tick(); requestAnimationFrame(frame); }
 // A headless browser on a time budget runs timers but almost no animation frames: a timer ticks
 // when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
@@ -87,9 +89,9 @@ const hook = {
   /** For simulated players: the rules, and a new run on a seed or from a level. */
   rules, tables: TABLES,
   start(seed?: number, level = 1) { startRun(); app.G = rules.create(seed || newSeed()); if (level > 1) rules.loadLevel(app.G, level); look.setTube(app.G); return app.G; },
-  step(n = 1, draw = true, alpha = 1) { for (let i = 0; i < n; i++) step(); if (draw) drawFrame(alpha); },
+  step(n = 1, draw = true, alpha = 1) { for (let i = 0; i < n; i++) step(); hum(); if (draw) drawFrame(alpha); },
   // For the browser check (npm run check): the picture and the screens.
-  look, learned: app.learned, draw: drawFrame,
+  look, music, settings, kept, app, learned: app.learned, draw: drawFrame,
   get sceneT() { return app.sceneT; },
 } satisfies GameHook & Record<string, unknown>;
 install(hook);

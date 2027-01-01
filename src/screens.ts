@@ -6,7 +6,7 @@ import type { Enemy, Point } from './game/types';
 import { sweep, toEnemy, type Arrow } from './guide';
 import { seedFrom } from './hook';
 import { freshRun, holdNet, mouse, pressAgain } from './input';
-import { app, buttonAt, canvas, kept, look, rules, save, settings, sound } from './session';
+import { app, buttonAt, canvas, kept, look, music, rules, save, settings, sound } from './session';
 
 const text = look.text, size = look.textSize, INK = look.INK;
 
@@ -15,6 +15,7 @@ export const newSeed = (): number => seedFrom(tune.seed || ((Date.now() ^ (perfo
 export function act(id: string): void {
   sound.start();
   if (id === 'sound') { settings.sound = !settings.sound; sound.setOn(settings.sound); save(); }
+  if (id === 'music') { settings.music = !settings.music; music.setOn(settings.music); save(); }
   if (id === 'flash') { settings.reduced = !settings.reduced; save(); }
   sound.play('button');
   if (id === 'pause' && app.scene === 'play') pause();
@@ -22,11 +23,11 @@ export function act(id: string): void {
   if (id === 'restart') { keepBest(); startRun(); }
   if (id === 'again' && app.sceneT >= tune.overLock) startRun();
 }
-export function pause(): void { app.scene = 'pause'; app.sceneT = 0; holdNet(); }
+export function pause(): void { app.scene = 'pause'; app.sceneT = 0; holdNet(); music.stop(); } // at once: a hidden page gets no more ticks
 export function keepBest(): void { app.wasBest = kept.best; app.newBest = app.G.score > kept.best; if (app.newBest) { kept.best = app.G.score; save(); } }
 export function startRun(): void {
   app.G = rules.create(newSeed()); look.fx.scraps.length = look.fx.pops.length = 0; look.setTube(app.G);
-  app.scene = 'play'; app.sceneT = 0; app.freeze = 0; app.resumeT = 0; app.gnawT = 0; freshRun();
+  app.scene = 'play'; app.sceneT = 0; app.freeze = 0; app.resumeT = 0; app.gnawT = 0; freshRun(); music.restart();
   look.warm(); sound.play('tube');
 }
 /** Tube 1, the craft, two drifting millers: drawn, never stepped by the rules. */
@@ -46,10 +47,15 @@ function button(id: string, label: string, x: number, y: number, o: { big?: bool
   return w;
 }
 const soundLabel = () => `SOUND: ${settings.sound ? 'ON' : 'OFF'}`, flashLabel = () => `FLASHING: ${settings.reduced ? 'LESS' : 'FULL'}`;
-function twoButtons(y: number, corners?: boolean) { // corners: out of the tube's way
-  const s = size(1), a = 10 * s * 0.68 + s * 1.8, b = 14 * s * 0.68 + s * 1.8, gap = 14, x = look.W / 2 - (a + b + gap) / 2;
-  if (corners) { button('sound', soundLabel(), look.pad.left + 24 + a / 2, y, { w: a }); button('flash', flashLabel(), look.W - look.pad.right - 24 - b / 2, y, { w: b }); return; }
-  button('sound', soundLabel(), x + a / 2, y, { w: a }); button('flash', flashLabel(), x + a + gap + b / 2, y, { w: b });
+const musicLabel = () => `MUSIC: ${settings.music ? 'ON' : 'OFF'}`;
+/** SOUND, MUSIC and FLASHING: widths, and whether they need two rows. */
+function switchRow() { const s = size(1), a = 10 * s * 0.68 + s * 1.8, b = 14 * s * 0.68 + s * 1.8, gap = 14, w = a * 2 + b + gap * 2; return { a, b, gap, w, more: w > look.W - look.pad.left - look.pad.right - 24 ? buttonH() + 10 : 0 }; }
+/** y: the middle of the lowest row; a second row stands `more` above it. corners: out of the tube's way. */
+function switches(y: number, corners?: boolean) {
+  const { a, b, gap, w, more } = switchRow(), set = (x: number, at: number) => { button('sound', soundLabel(), x + a / 2, at, { w: a }); button('music', musicLabel(), x + a * 1.5 + gap, at, { w: a }); };
+  if (corners) { set(look.pad.left + 24, y); button('flash', flashLabel(), look.W - look.pad.right - 24 - b / 2, y, { w: b }); return; }
+  if (more) { set(look.W / 2 - a - gap / 2, y - more); button('flash', flashLabel(), look.W / 2, y, { w: b }); return; }
+  const x = (look.W - w) / 2; set(x, y); button('flash', flashLabel(), x + a * 2 + gap * 2 + b / 2, y, { w: b });
 }
 function veil(a: number) { ctx.fillStyle = `rgba(7,8,19,${a})`; ctx.fillRect(0, 0, look.W, look.H); }
 let logo: { key: string; c: HTMLCanvasElement; w: number; h: number } | null = null;
@@ -75,19 +81,19 @@ function drawTitle() {
   text(`BEST ${kept.best}`, W / 2, ty + px * 0.95, size(1.15), INK.craft, 'center', 700, 1);
   const start = (t: string, y: number) => { ctx.globalAlpha = pulse(); text(t, W / 2, y, size(1.35), INK.craft, 'center', 800, 1.5); ctx.globalAlpha = 1; };
   if (app.mode === 'touch') { // one thumb's four lines, large
-    const yb = H - P.bottom - 14 - buttonH() / 2, above = yb - buttonH() / 2, f = Math.max(16, Math.min(30, W * 0.056, H * 0.05)), row = f * 1.65, ph = row * 4 + f * 0.7, lw = Math.min(W - 24, f * 15.5);
+    const yb = H - P.bottom - 14 - buttonH() / 2, above = yb - buttonH() / 2 - (tall ? switchRow().more : 0), f = Math.max(16, Math.min(30, W * 0.056, H * 0.05)), row = f * 1.65, ph = row * 4 + f * 0.7, lw = Math.min(W - 24, f * 15.5);
     const top = tall ? Math.min(above - ph - 10, (look.tubeBox().y1 + above - ph) / 2) : ty + px * 0.95 + s * 1.3;
     look.plate(W / 2, top + ph / 2, lw, ph, 0.82);
     THUMB.forEach((c, i) => { const y = top + f * 0.35 + row * (i + 0.5); text(c[0], W / 2 - lw / 2 + f, y, f, INK.thread, 'left', 800); text(c[1], W / 2 - lw / 2 + f * 8, y, f, INK.text, 'left', 600); });
-    start('TAP TO START', tall ? look.cy : (top + ph + H - P.bottom) / 2); twoButtons(yb, !tall); return;
+    start('TAP TO START', tall ? look.cy : (top + ph + H - P.bottom) / 2); switches(yb, !tall); return;
   }
-  const lw = Math.min(W - 20, s * 42), stack = lw < s * 40, row = s * 1.95, ph = stack ? s * 7.6 : row * 2 + s * 0.8, yb = H - (tall ? 40 : 48), top = tall ? Math.min(look.cy + look.U * 1.18, yb - 30 - ph) : H * 0.40, left = W / 2 - lw / 2;
+  const lw = Math.min(W - 20, s * 42), stack = lw < s * 40, row = s * 1.95, ph = stack ? s * 7.6 : row * 2 + s * 0.8, yb = H - (tall ? 40 : 48), more = tall ? switchRow().more : 0, top = tall ? Math.min(look.cy + look.U * 1.18, yb - 30 - ph - more) : H * 0.40, left = W / 2 - lw / 2;
   look.plate(W / 2, top + ph / 2, lw, ph, 0.82);
   CONTROLS.forEach((c, i) => c.forEach((t, k) => { // side by side where a line has no room for all of it
     const x = stack ? left + s + i * lw / 2 : left + (k ? lw * (0.19 + (k - 1) * 0.28) : s * 1.2), y = stack ? top + s * (1.4 + k * 1.6) : top + s * 0.4 + row * (i + 0.5);
     text(t, x, y, s, k ? INK.text : INK.thread, 'left', k ? 500 : 800, k ? 0 : 1);
   }));
-  start('PRESS ENTER OR CLICK', tall ? look.cy : Math.max(H * 0.72, top + ph + s * 2)); twoButtons(tall ? Math.min(yb, top + ph + s * 3.4) : yb, !tall);
+  start('PRESS ENTER OR CLICK', tall ? look.cy : Math.max(H * 0.72, top + ph + s * 2)); switches(tall ? Math.min(yb, top + ph + s * 3.4 + more) : yb, !tall);
 }
 function drawHud(hidePause?: boolean) {
   const G = app.G;
@@ -168,11 +174,12 @@ function drawChange() {
 function drawPlay(al: number) { look.play(app.G, rules, app.resumeT > 0 || app.freeze > 0 || app.scene !== 'play' ? 1 : al, { prompt: app.scene === 'play' ? drawPrompt : null }); drawChange(); }
 function drawPause() {
   drawPlay(1); drawHud(true); veil(0.66);
-  const x = look.W / 2, s = size(1), bh = Math.max(buttonH(), s * 2.5), gap = Math.max(10, s * 0.6), keys = app.mode === 'mouse', h = s * 4.6 + bh * 3 + gap * 2 + (keys ? s * 3 : s * 1.2); let y = (look.H - h) / 2;
-  look.plate(x, look.H / 2, Math.min(look.W - 16, s * 26), h, 0.86);
+  const x = look.W / 2, s = size(1), bh = Math.max(buttonH(), s * 2.5), gap = Math.max(10, s * 0.6), keys = app.mode === 'mouse', row = switchRow(), h = s * 4.6 + row.more + bh * 3 + gap * 2 + (keys ? s * 3 : s * 1.2); let y = (look.H - h) / 2;
+  look.plate(x, look.H / 2, Math.min(look.W - 16, Math.max(s * 26, row.more ? 0 : row.w + s * 3)), h, 0.86);
   text('PAUSED', x, y + s * 2.5, size(2.2), INK.craft, 'center', 800, 3); y += s * 4.6 + bh / 2;
-  button('resume', 'RESUME', x, y, { big: true, w: s * 15 }); button('restart', 'RESTART', x, y += bh + gap, { w: s * 15 }); twoButtons(y += bh + gap);
-  if (keys) text('P: resume    R: restart', x, y + bh / 2 + s * 1.5, s, INK.dim, 'center', 500);
+  button('resume', 'RESUME', x, y, { big: true, w: s * 15 }); button('restart', 'RESTART', x, y += bh + gap, { w: s * 15 }); switches(y += bh + gap + row.more);
+  const hint = ['P: resume    R: restart', '    M: sound    N: music'], line = hint.join('');
+  if (keys) text(look.textWidth(line, s, 500) < look.W - 40 ? line : hint[0], x, y + bh / 2 + s * 1.5, s, INK.dim, 'center', 500);
 }
 /** How a run ended, and what would have helped: by the cause, or by the kind that reached the rim. */
 const ENDS: Record<string, [string, string]> = {
@@ -207,7 +214,7 @@ function drawFigures() {
   ctx.setTransform(look.R, 0, 0, look.R, 0, 0); ctx.fillStyle = '#14183A'; ctx.fillRect(0, 0, look.W, look.H); const all = [...look.kinds, 'craft', 'spit'] as const, w = look.W / all.length, y = look.H * 0.4, k = Math.min(w * 0.78, look.H * 0.4);
   all.forEach((id, i) => {
     const x = w * (i + 0.5), name = id === 'craft' ? 'Shuttle' : id === 'spit' ? 'Spit' : TABLES.kinds[id].name;
-    if (id === 'craft') { ctx.save(); ctx.translate(x, y); look.shuttle(ctx, k, k * 0.33, { thread: 5 }); ctx.restore(); } else if (id === 'spit') look.spark(ctx, x, y, k * 0.25, 0); else { look.figure(ctx, id, x, y, k, 0, app.now, { hp: TABLES.kinds[id].hits }); look.figure(ctx, id, x - 40, y + k * 0.95, 34, 0, app.now, { hp: 4 }); look.figure(ctx, id, x + 30, y + k * 0.95, 60, 0, app.now + 0.3, { hp: 4, lit: id === 'L' }); }
+    if (id === 'craft') { ctx.save(); ctx.translate(x, y); look.shuttle(ctx, k, k * 0.33, { thread: 5 }); ctx.restore(); } else if (id === 'spit') look.spark(ctx, x, y, k * 0.25, 0); else { look.figure(ctx, id, x, y, k, 0, app.now, { hp: TABLES.kinds[id].hits }); look.figure(ctx, id, x - 40, y + k * 0.95, 34, 0, app.now, { hp: 2, age: 0.5 }); look.figure(ctx, id, x + 30, y + k * 0.95, 60, 0, app.now + 0.3, { hp: 3, lit: id === 'L' || id === 'E', age: 0.75 }); }
     text(name, x, look.H * 0.85, size(1.2), INK.text, 'center', 700);
   });
 }
