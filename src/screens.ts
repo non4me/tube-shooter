@@ -3,6 +3,7 @@
 import { TABLES, tune } from './config';
 import { Geo } from './game/geo';
 import type { Enemy, Point } from './game/types';
+import { sweep, toEnemy, type Arrow } from './guide';
 import { seedFrom } from './hook';
 import { freshRun, holdNet, mouse, pressAgain } from './input';
 import { app, buttonAt, canvas, kept, look, rules, save, settings, sound } from './session';
@@ -148,12 +149,14 @@ function drawPrompt() {
     look.plate(look.W / 2, y, w, s * 2.6, 0.66); icon(name, look.W / 2 - w / 2 + s * 0.6 + wide / 2, y, tall, side); let px = look.W / 2 - w / 2 + wide + s * 1.2;
     words.forEach((t, k) => { px += text(t, px, y + 1, s, ink(k), 'left', 800) + gap; });
   }
-  if (what === 'net') { // the way to sweep: clockwise along the rim from the pin
-    const from = G.thread ? G.thread.pin : G.craft.lane, pts: Point[] = []; for (let k = 0; k <= 2; k++) pts.push(look.middle(Geo.lane(G.tube, from + k), 0.1));
-    ctx.globalAlpha = 0.8; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; const a = Math.atan2(pts[2][1] - pts[1][1], pts[2][0] - pts[1][0]), h = look.U * 0.085, e = pts[2];
-    for (const pass of [['#06211F', h * 0.75], [INK.thread, h * 0.36]] as [string, number][]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.moveTo(e[0] + Math.cos(a + 2.5) * h, e[1] + Math.sin(a + 2.5) * h); ctx.lineTo(e[0], e[1]); ctx.lineTo(e[0] + Math.cos(a - 2.5) * h, e[1] + Math.sin(a - 2.5) * h); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-  }
+  const net = what === 'net' ? sweep(G, Math.min(tune.promptThread, G.spool + rules.laid(G))) : null, way = net || (G.thread ? null : toEnemy(G)); if (way) drawArrow(way, net ? INK.thread : INK.shot); // teal: sweep here; ivory: go there first
+}
+/** Along the rim, just inside it. */
+function drawArrow(w: Arrow, ink: string) {
+  const pts: Point[] = []; for (let k = 0; k <= w.lanes; k++) pts.push(look.middle(Geo.lane(app.G.tube, w.from + w.way * k), 0.1));
+  const e = pts[pts.length - 1], f = pts[pts.length - 2], a = Math.atan2(e[1] - f[1], e[0] - f[0]), h = look.U * 0.085; ctx.save(); ctx.globalAlpha = 0.8; ctx.lineJoin = ctx.lineCap = 'round';
+  for (const [color, width] of [['#06211F', h * 0.75], [ink, h * 0.36]] as [string, number][]) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.moveTo(e[0] + Math.cos(a + 2.5) * h, e[1] + Math.sin(a + 2.5) * h); ctx.lineTo(e[0], e[1]); ctx.lineTo(e[0] + Math.cos(a - 2.5) * h, e[1] + Math.sin(a - 2.5) * h); ctx.stroke(); }
+  ctx.restore();
 }
 function drawChange() {
   const G = app.G;
