@@ -173,3 +173,7 @@ $RECYCLE.BIN/
 # the project root. Anchored so a reports/ folder elsewhere stays tracked.
 /reports/
 /test-results/
+
+# === Studio runs (raw Claude output; the ledger is kept) ===
+studio/runs/
+node_modules/

@@ -25,3 +25,11 @@ framework:
 # here. `/project-settings --local <key>=<value>` writes there; `/project-settings <key>=<value>`
 # edits this file. See `.claude/docs/config-resolution.md` for the full
 # precedence order.
+
+# Autonomous run by order of the owner (2027-01-01): nobody answers questions during a stage.
+modes:
+  rigor: minimal
+  automation: autonomous
+
+updates:
+  check: false
