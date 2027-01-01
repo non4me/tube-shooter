@@ -1,0 +1,2 @@
+stop	3600
+log	Enter wait:0.5 Space:4 ArrowRight:0.6 Space:3 KeyX+ArrowRight:0.7 wait:0.4 ArrowLeft:0.9 Space:3 KeyX+ArrowLeft:0.6 Space:2 ArrowRight:0.6 Space:3 KeyX+ArrowRight:0.7 wait:0.4 ArrowLeft:0.9 Space:3 KeyX+ArrowLeft:0.6 Space:2 ArrowRight:0.6 Space:3 KeyX+ArrowRight:0.7 wait:0.4 ArrowLeft:0.9 Space:3 KeyX+ArrowLeft:0.6 Space:2 ArrowRight:0.6 Space:3 KeyX+ArrowRight:0.7 wait:0.4 ArrowLeft:0.9 Space:3 KeyX+ArrowLeft:0.6 Space:2 ArrowRight:0.6 Space:3 KeyX+ArrowRight:0.7 wait:0.4 ArrowLeft:0.9 Space:3 KeyX+ArrowLeft:0.6 Space:2

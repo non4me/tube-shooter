@@ -1,0 +1,160 @@
+browser	/Users/vt/Projects/tube-shooter/studio/chrome.sh
+time	2027-01-01 13:33:53
+render	cheap
+ua	HeadlessChrome/145.0.7632.6
+scene	0	title
+state	0	title	{"seed":1,"rng":1,"t":0,"mode":"play","modeT":0,"cause":"","level":1,"score":0,"lives":3,"nextExtra":20000,"spool":4,"thread":null,"craft":{"lane":2,"lastDir":0,"cool":0,"keyMoves":0,"slide":0,"stoppe
+playinput	0	Enter
+scene	1	play
+state	1	play	{"seed":2037241345,"rng":2037241345,"t":0.02,"mode":"play","modeT":0,"cause":"","level":1,"score":0,"lives":3,"nextExtra":20000,"spool":4,"thread":null,"craft":{"lane":2,"lastDir":0,"cool":0,"keyMoves
+frame	3481	6b75646b
+frame	3482	b7db2565
+frame	3483	9f4f755f
+frame	3484	1de8de11
+frame	3485	8a230b9e
+frame	3486	ed3474ca
+frame	3487	e85d39dd
+frame	3488	e6e79226
+frame	3489	13652a04
+frame	3490	d6846b98
+frame	3491	9b7f4ed8
+frame	3492	4d0c4ff4
+frame	3493	38501e1b
+frame	3494	5345fa9e
+frame	3495	37b87fbc
+frame	3496	8c0405b4
+frame	3497	c06ebc00
+frame	3498	35bf9661
+frame	3499	a2df718f
+frame	3500	b03f5e35
+frame	3501	157702d9
+frame	3502	17ba36b1
+frame	3503	8e0616ce
+frame	3504	bb1c004
+frame	3505	5dfeb9bd
+frame	3506	3c23873a
+frame	3507	87b5d9d3
+frame	3508	e655d5b5
+frame	3509	56f5525d
+frame	3510	dd8b362e
+frame	3511	8e2d4bc3
+frame	3512	ee78f8e
+frame	3513	7dd83785
+frame	3514	ed3f7b1a
+frame	3515	1280b614
+frame	3516	16b3942d
+frame	3517	a1f1e7f5
+frame	3518	d0d30858
+frame	3519	a0179179
+frame	3520	4c6c91d3
+frame	3521	bea987ef
+frame	3522	6bfce0dd
+frame	3523	86039f3a
+frame	3524	76715574
+frame	3525	525f19bf
+frame	3526	87e49c00
+frame	3527	d9262ca6
+frame	3528	fc77a3e9
+frame	3529	2ade04a6
+frame	3530	b188469f
+frame	3531	3bdf4360
+frame	3532	afce26e0
+frame	3533	7eaf7f3b
+frame	3534	a12b8e2b
+frame	3535	7914637d
+frame	3536	b98e7339
+frame	3537	e8667ae4
+frame	3538	e3fd8908
+frame	3539	61e69dea
+frame	3540	55b8dbdc
+frame	3541	ddfb0b25
+frame	3542	1c724279
+frame	3543	f2bdecc2
+frame	3544	91232062
+frame	3545	4a21115
+frame	3546	e8d6a287
+frame	3547	9d08606b
+frame	3548	d7e2f276
+frame	3549	cf63d66
+frame	3550	8422a877
+frame	3551	3a2992f
+frame	3552	edfb98d6
+frame	3553	933014b2
+frame	3554	506059d5
+frame	3555	4828896f
+frame	3556	2667e50e
+frame	3557	af21c15b
+frame	3558	186abbeb
+frame	3559	fa4ce29c
+frame	3560	8a174ebd
+frame	3561	6bee68
+frame	3562	27df90f8
+frame	3563	f6a3113f
+frame	3564	c8434b14
+frame	3565	e477df50
+frame	3566	917e5277
+frame	3567	77e2a109
+frame	3568	65d272e7
+frame	3569	1ebfdee9
+frame	3570	36bc761b
+frame	3571	ad34fc02
+frame	3572	9c78bd7f
+frame	3573	a5465975
+frame	3574	50b7a1c7
+frame	3575	238a45cd
+frame	3576	ec17cf5b
+frame	3577	26d5571d
+frame	3578	a390af48
+frame	3579	4b85b0a0
+frame	3580	d7a55102
+frame	3581	aa5f2936
+frame	3582	927de25
+frame	3583	8f844edd
+frame	3584	b01807b
+frame	3585	3f0a3b61
+frame	3586	85acf702
+frame	3587	ce86b93d
+frame	3588	d1038fc1
+frame	3589	f16b2a84
+frame	3590	3a52d785
+frame	3591	919387ec
+frame	3592	e818327
+frame	3593	f17cb73c
+frame	3594	535005d7
+frame	3595	a08bfcf0
+frame	3596	4853a7c3
+frame	3597	9497a740
+frame	3598	1f6c6102
+frame	3599	c9a12585
+frame	3600	a79d5b75
+state	3600	play	{"seed":2037241345,"rng":-1817713872,"t":60,"mode":"play","modeT":0,"cause":"THE RIM GAVE WAY","level":2,"score":700,"lives":1,"nextExtra":20000,"spool":5,"thread":null,"craft":{"lane":2,"lastDir":1,"
+digits	log	bold 21.528px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	3.793
+digits	log	800 29.016px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	5.227
+digits	log	600 18.72px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	3.335
+digits	log	800 22.464px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	4.003
+digits	log	800 18.72px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	3.435
+digits	log	800 48.672px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	8.769
+digits	log	800 31.0752px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	5.598
+digits	log	800 23.4px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	4.182
+digits	log	800 29.952px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	5.396
+digits	log	800 24.0587px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	4.31
+digits	log	800 22.8453px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	4.082
+digits	log	800 21.632px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	3.876
+digits	log	800 20.4187px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	3.697
+digits	log	800 19.2053px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif	proportional	3.516
+loop	log	none	no loop() step was marked
+first	log	none	no state.beat
+pressure	none	the game set no number state.margin in play
+steptime	3600	0.020	1.400
+frametime	60	1.5	14.1	1980	0	0
+done	3600	play	stop	60.0	1074
+measured	1280x720
+text	play	canvas	469,388,491,402	25.1	12.20	inside	50
+text	play	canvas	18,15,83,29	25.1	9.82	inside	SCORE
+text	play	canvas	18,38,74,59	38.6	17.00	inside	700
+text	play	canvas	18,69,106,83	25.0	9.74	inside	BEST 700
+text	play	canvas	593,22,686,38	30.0	14.93	inside	LEVEL 2
+text	play	canvas	18,652,98,665	25.1	9.61	inside	THREAD
+screen	3600	play	a79d5b75	drawn
+uncaught	0
+shot	/var/folders/vd/20wn3tt97tl9g0sfq4vnrpn00000gn/T/tmp.0qvD3rf75q/again.png	762560
