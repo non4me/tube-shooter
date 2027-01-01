@@ -61,11 +61,11 @@ First build: a complete small game.
 - [x] Synthesised sound for every event, mute, and a reduced-flash setting (numbers 9, 10)
 
 ## Features, later stage
-- [ ] Earwig: waits deep in the tube and sprints to cut a thread left out too long (numbers 6)
-- [ ] Cocoon: hangs in the tube and, unless dealt with in time, falls to the rim and eats three lanes (numbers 6)
-- [ ] Triple Reed: a net of 5 or more makes the gun fire three lanes wide for a while (numbers 5)
-- [ ] Music: a quiet loom beat that gains layers with the level (numbers 10)
-- [ ] Swaying tubes from level 11 (numbers 8)
+- [x] Earwig: waits deep in the tube and sprints to cut a thread left out too long (numbers 6)
+- [x] Cocoon: hangs in the tube and, unless dealt with in time, falls to the rim and eats three lanes (numbers 6)
+- [x] Triple Reed: a net of 5 or more makes the gun fire three lanes wide for a while (numbers 5)
+- [x] Music: a quiet loom beat that gains layers with the level (numbers 10)
+- [x] Swaying tubes from level 11 (numbers 8)
 - [ ] Balance pass with simulated players, and 60 frames a second at the busiest level
 
 ## Keep

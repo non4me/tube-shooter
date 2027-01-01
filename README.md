@@ -13,7 +13,10 @@ Needs Node.js 22.12+ or 24 (what the web tools declare; 25.8 has passed the same
 | Play while changing it (dev server, tweak panel on the backquote key or `?tune`) | `npm run dev` |
 | Rules under test, then the build in a browser (Vitest, Playwright) | `npm test` (quick boot test: `npm run smoke`) |
 | The built game in a headless browser: every screen, device kind, and the server's policy | `npm run check` |
-| Same play as the one-shot: rules step by step, then page input and pixels (about 4 minutes) | `npm run check:same` |
+| Levels 1 to 5 as at commit 111d137: rules step by step, then page input | `npm run check:same` |
+| The music measured: clipping, loudness, warnings 6 dB over it (`-- --wav DIR` writes a minute of levels 1, 5, 10) | `npm run check:sound` |
+| A frame of level 15 with everything on, processor slowed 4 times | `npm run check:frame` |
+| Draw the page icon, share picture and manifest again (`assets/page/`) | `npm run page-files` |
 | Folder for a web server, `dist/` (allows no connections: `connect-src 'none'`) | `npm run build` |
 | One HTML file that opens with a double click, `dist-single/index.html` | `npm run build:single` |
 | Publish (the owner's step: any folder with an `index.html`) | `deploy/publish.sh dist` |
@@ -23,7 +26,7 @@ Needs Node.js 22.12+ or 24 (what the web tools declare; 25.8 has passed the same
 
 ## Where things are
 
-- `src/game/`: the rules and their types (no browser in them). `src/look/`: the picture. `src/sound.ts`, `src/input.ts`,
+- `src/game/`: the rules and their types (no browser in them). `src/look/`: the picture. `src/sound.ts`, `src/music.ts`, `src/input.ts`,
   `src/screens.ts`, `src/main.ts` (loop and page), `src/session.ts` (what screens, input and loop share), `src/config.ts`.
 - `data/`: every number (`config.json`) and list (`tables.json`: tubes, enemy kinds, levels); notes in `config-notes.md`.
 - `design/game-brief.md`, `design/numbers.md`: the design record and the numbers the unit tests pin.

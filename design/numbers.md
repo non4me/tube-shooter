@@ -55,7 +55,7 @@ The craft lies along the rim, just outside it: a weaver's shuttle, pointed at bo
 | Speed | 1 lane per 2 steps | First lane on the press, next after 7 steps, then 1 per 4 steps | 1 lane per 2 steps |
 | Fire | Hold left | Hold Space, Z or J | While the thumb is down, moving or still, from 0.2 s or 12 px of movement on |
 | Net | Hold right | X or K | Tap (under 0.2 s and 12 px) pins; the next lift drops the net |
-| Other | Buttons on screen | P or Esc pause, M sound, F flashing, R restart, Enter start | Buttons on screen |
+| Other | Buttons on screen | P or Esc pause, M sound, N music, F flashing, R restart, Enter start | Buttons on screen |
 
 - **Mouse target:** it changes only when another lane middle is 10% nearer than the present one. On a closed tube, a pointer inside the rim and more than 0.5 U from every lane middle leaves the target alone. With a thread out and the target on a threaded lane, the craft goes back along the thread to it, however long that way is. Otherwise it takes the way with fewer lanes (tie: the way it last moved, or rising index if it has not moved yet); if that way is blocked it waits there and does not turn round. Pointing at a hole means the nearest intact lane (with a thread out, the hole itself). An arrow key cancels the target until the pointer moves 8 px. The right-click menu is off. A click on a button never fires or pins.
 - **Keys are as seen on screen:** on the press, take the rim's direction at the craft (unit vector, rising index). If its dot product with the key's direction is at least 0.25 in size, its sign gives the way round; otherwise, if the craft's last move was made by this same key, keep that way; if not, nothing happens. The way is kept while the key is held, and for a press of the same key within 0.35 s of letting go, so tapping round a corner never turns back. Two keys: the last pressed wins; when it is let go the other is read as a new press.
@@ -72,7 +72,7 @@ The craft lies along the rim, just outside it: a weaver's shuttle, pointed at bo
   - *Changed, 26 px at most:* a tablet's lane took 45 px, half a round 400 px; a thumb does not grow with the screen.
   - *Changed, pause on the lift:* its place is now within the thumb's reach, so a thumb set down there by chance must not stop the game.
 - Losing window focus pauses; every held input counts as let go, without dropping the net. Held fire goes on working after a lost life or a level change; the net needs a new press.
-- M and F work on every screen; R works on Pause and Game over only.
+- M, N and F work on every screen; R works on Pause and Game over only.
 
 ## 4. Gun
 - Held fire: a shot every 0.10 s, at most 4 in flight. Shots fly at 1.67 d/s and vanish at d = 1. So close targets are hit faster (10 a second) and an empty lane slows the gun (6.7).
@@ -99,7 +99,7 @@ Edge cases:
 
 While a thread is out: threaded rim lanes glow as a thick teal cord with a knot at the pin; each enemy that would be caught wears teal corner brackets; "×n" beside the craft counts them live (hidden at 0). The spool shows as 8 pips behind the craft and again at the bottom left.
 
-**Triple Reed (LS):** a catch of 5 or more makes each lane shot go down the craft's lane and both neighbours for 8 s (the trio counts as one in flight; missing neighbours are left out). Another such catch sets it back to 8 s; it runs on while a thread is out.
+**Triple Reed (LS):** a catch of 5 or more makes each lane shot go down the craft's lane and both neighbours for 8 s (the trio counts as one in flight; missing neighbours are left out). Another such catch sets it back to 8 s; it runs on while a thread is out, stands still while play does, and is kept over a lost life and a new level. From level 6 on (`reedFrom`): levels 1 to 5 stay as they were. On the craft: a lit reed each side of the nozzle, and behind it a bar that burns down from both ends, dashed amber for the last 2 s.
 
 ## 6. Enemies
 Times marked * are divided by `f`; climb speeds are multiplied by `f`. Sidesteps are not scaled.
@@ -158,7 +158,7 @@ The level ends when all groups have come and no enemy is left. New level: new tu
 The shape of level L is row L of section 2. Level 1 only: group 1 starts 2 lanes clockwise of the craft; group 3 (MMM) starts on the craft's lane at that moment and takes the next two clockwise (so one sweep nets all three).
 
 **Level L > 10:** `k = L - 10`. Shape = row `((L-1) mod 10) + 1`; mirrored left-right (x → -x, V too, point order reversed so that the index still rises clockwise, Start = N-1-Start on an open tube, (N-2-Start) mod N on a closed one) when `floor((L-1)/10)` is odd. f = min(2.6, 1.75 + 0.06 k). gap = max(0.8, 1.4 - 0.05 k). Spits = min(8, 6 + floor(k/4)). Groups = those of level `6 + ((k-1) mod 5)`, then min(k, 10) more, taken in order and repeating from `MMM SMS WL MLM SWS`.
-**LS changes:** from level 6 on, the first letter of groups 3 and 9 becomes E; from level 7 on, groups 6 and 14 become a single C. From level 11 on, V circles its place at 0.08 units once every 9 s (not with reduced flashing).
+**LS changes** (made last, so they hold for the levels after 10 too; enemies then: 47, 49, 56, 66, 76 on levels 6 to 10): from level 6 on, the first letter of groups 3 and 9 becomes E; from level 7 on, groups 6 and 14 become a single C. From level 11 on, V circles its place at 0.08 units once every 9 s (not with reduced flashing), widening from nothing over the level's first 2 s. Only the picture sways: the rim, the lanes and the rules do not.
 
 Where the speeds come from: a rough throwaway model of these rules (no LS parts, 60 runs for each player, reflexes guessed, not people) gave a run of 2.1 / 3.0 / 4.0 minutes (worst tenth / middle / best tenth) for a slow first-timer, 9.4 / 12.3 / 14.1 for a practised player using the net, and 5.8 in the middle for the same player with the gun only.
 
@@ -167,14 +167,14 @@ Flow: Title → Play → (level change → Play)... → Game over → Play. Paus
 
 | Screen | Shows | Leaves by |
 |---|---|---|
-| Title | HOLLOW LOOM, tube 1 with the craft and two drifting millers behind it, BEST, the control lines of the present mode (section 3), SOUND and FLASHING buttons, `PRESS ENTER OR CLICK` (touch: `TAP TO START`) | Enter, Space, click or tap not on a button |
+| Title | HOLLOW LOOM, tube 1 with the craft and two drifting millers behind it, BEST, the control lines of the present mode (section 3), SOUND, MUSIC and FLASHING buttons, `PRESS ENTER OR CLICK` (touch: `TAP TO START`) | Enter, Space, click or tap not on a button |
 | Play | Top left SCORE and BEST, top middle LEVEL n, top right lives as small shuttles and a pause button (touch mode: section 3), bottom left the spool | P, Esc, the button, lost focus → Pause; last life → Game over |
 | Level change, 2.0 s | 0.4 s hold; then a strip of cloth wipes sideways across the screen, hiding the old tube and uncovering the next one already in place; `LEVEL n`, and `WHOLE CLOTH +value` if earned. Steering and gun off | by itself |
-| Pause | PAUSED, RESUME, RESTART, SOUND, FLASHING; the game dimmed behind | P, Esc or RESUME → back, play goes on after 0.5 s; R or RESTART → new run |
-| Game over | GAME OVER, SCORE, BEST (or `NEW BEST`), LEVEL, BIGGEST NET ×n, `PRESS R TO PLAY AGAIN` (mouse mode) and a button | R, Enter or the button → new run on level 1, no title. All input is ignored for the first 0.6 s; Space and clicks elsewhere do nothing, as the player may still be firing |
+| Pause | PAUSED, RESUME, RESTART, SOUND, MUSIC, FLASHING; the game dimmed behind | P, Esc or RESUME → back, play goes on after 0.5 s; R or RESTART → new run |
+| Game over | GAME OVER, SCORE, how far short of BEST (or `NEW BEST, +n`), LEVEL, BIGGEST NET ×n, how the run ended and one line on what helps against it (no net yet: how to drop one), `PRESS R TO PLAY AGAIN` (mouse mode) and a button | R, Enter or the button → new run on level 1, no title. All input is ignored for the first 0.6 s; Space and clicks elsewhere do nothing, as the player may still be firing |
 
-- Prompts, one at a time, never over the tube: to its left, one word a line, where the plate fits between the window's side and the tube; otherwise above the rim, under the HUD. In level 1: `MOVE` until the craft has moved 3 lanes → `HOLD TO FIRE` until the first gun kill → from the first group of 3 or more, and only with 3 or more thread: `HOLD, SWEEP, LET GO`, with an arrow pointing clockwise, until a net catches something. Each has the button for the device drawn with it (mouse: left / right button; keys: SPACE / X; touch: a thumb; the first reads `DRAG`, the third `TAP, SWEEP, LIFT`). A prompt not finished comes back in the next level; one finished stays away until the page is reloaded.
-- Saved between visits under `hollow-loom.v1`: best score, sound on/off, flashing. If saving is refused the game runs without it. Best is written at game over and on restart from Pause.
+- Prompts, one at a time, never over the tube: to its left, one word a line, where the plate fits between the window's side and the tube; otherwise above the rim, under the HUD. In level 1: `MOVE` until the craft has moved 3 lanes → `HOLD TO FIRE` until the first gun kill → from the first group of 3 or more, and only with 3 or more thread: `HOLD, SWEEP, LET GO`, until a net catches something. An arrow along the rim goes with each: ivory from the craft to the lane of the enemy nearest the rim (none when it stands there); for the net, teal over the up to 3 lanes whose sweep catches most, clockwise on a tie, and the ivory one when nothing is in reach. Each has the button for the device drawn with it (mouse: left / right button; keys: SPACE / X; touch: a thumb; the first reads `DRAG`, the third `TAP, SWEEP, LIFT`). A prompt not finished comes back in the next level; one finished stays away until the page is reloaded.
+- Saved between visits under `hollow-loom.v1`: best score, sound on/off, music on/off, flashing. If saving is refused the game runs without it. Best is written at game over and on restart from Pause.
 - Text: system sans-serif, at least 0.026 × min(W, H) and never under 14 px; off-white #F4EFE2.
 
 ## 10. Look, effects, sound
@@ -208,7 +208,10 @@ Sound: Web Audio only, started by the first key or click; master 0.5, at most 12
 | Level clear / new tube | Warm A minor chord, 0.6 s / rolling loom clatter, 1.0 s |
 | Game over | Slow descent E4 D4 C4 A3, 1.6 s |
 | Button | The shot sound, once |
-| Music (LS) | Loom beat at 96 a minute, +2 a level up to 132: thump, clack, shuttle swish; a bass string joins at level 3, a plucked line at 6, a drone at 9; quieter by 6 dB while a thread is out |
+| Music (LS) | Loom beat at 96 a minute, +2 a level up to 132: thump, clack, shuttle swish; a bass string joins at level 3, a plucked line at 6, a drone at 9; quieter by 6 dB while a thread is out. In play only; silent at once on pause or a hidden page. A minor pentatonic, phrases of 4 bars in sections of 16 that change; nothing above 1.1 kHz at full strength, a dip at 720 Hz. Every warning at least 6 dB over it in its own band (`npm run check:sound`). Its notes are not among the 12 voices |
+| Earwig opens its pincers (LS) | Two scissor scrapes opening upward, 0.3 s |
+| Cocoon about to fall / falls / eats (LS) | Wooden ticks closing up over the 2 s* / falling whistle 0.6 s / deep tear |
+| Triple Reed begins / ends (LS) | Plucks A4 C5 E5 after the catch / E5 A4, quiet |
 
 ## 11. Sharpest risks to fun
 1. **The net feels like homework, the gun is enough.** First change: gun score to half for M; then thread at level start from 4 to 6.

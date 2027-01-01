@@ -7,6 +7,15 @@ holds no comments. The values themselves are in `data/config.json`.
 - `volume`: master
 - `voices`: sounds at once, the oldest stops first
 
+Music (10)
+- `musicVolume`: times `volume`; `musicDuck`: times that while a thread is out
+- `musicAhead`: s of notes handed to the audio clock in advance
+- `musicTempo`, `musicTempoStep`, `musicTempoMax`: beats a minute, more a level, at most
+- `musicBassAt`, `musicPluckAt`, `musicDroneAt`: the level each layer joins
+
+Swaying tubes (8)
+- `swayFrom`: the first level; `swayU`: radius in U; `swayTime`: s a circle; `swayEvery`: pictures between two redraws of the cloth
+
 Tube (2)
 - `unit`: U, part of the smaller window side
 - `centreYTall`: when W < H
@@ -38,6 +47,9 @@ Net (5)
 - `netMin`: lanes for letting go to drop it
 - `netFall`: s from the rim to the far end
 
+Triple Reed (5)
+- `reedCatch`: enemies in one net; `reedTime`: s; `reedFrom`: the first level; `reedWarn`: s the bar is dashed at the end
+
 Enemies, shared (6)
 - `spitSpeed`: d/s, times (1 + f) / 2
 - `noRoomStep`: s a lane
@@ -65,5 +77,9 @@ Look and effects (10)
 - `kinds` (section 6): `climb` depths a second (times f), `gnaw` seconds (over f), `note`: the pluck of its kill.
   `brain`: the routine in `src/game/rules.ts`; the rest of a line is that routine's own numbers (a lacewing's
   `light` and `rest` are over f).
+  Earwig: waits at `hoverAt` for a thread out `calm` s within `reach` lanes, opens for `open` s, `sidestep` s a lane, `sprint` d/s;
+  not called in `patience` s it climbs at `late` times f. Cocoon: `hang` s over f, marked for the last `warn` s over f, falls at `fall` d/s,
+  eats its lane and `eats` on each side.
+- `changes` (section 8): from level `from` on, `groups` (from 1) get a new `first` letter or a whole new `token`.
 - `levels` (section 8): `place`: groups (from 0) with a fixed first lane, counted from the craft's lane at that moment.
 - `lateFrom`, `lateCycle`, `lateGroups`: level L > 10 takes the groups of level `lateFrom + ((k - 1) mod lateCycle)`.

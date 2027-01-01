@@ -22,3 +22,12 @@
 - 2027-01-01 · stage 5 · The one-shot's `check.mjs` was copied to `tools/check.mjs` (the one-shot folder stays as it was); added to it: requests watched, and `dist/` served under deploy's policy.
 - 2027-01-01 · stage 5 · `src/session.ts` added beside the asked modules: the state screens, input and loop share, so none of them imports in a circle.
 - 2027-01-01 · stage 5 · Vite stays at the scaffold's 8.3.4 although `npm audit` names it (dev server exposed to a network, GHSA-p4f5-76q4-ffq7); the fix is 8.4.6, the owner's call.
+- 2027-01-01 · stage 6 · Triple Reed starts at level 6: numbers 5 names no level, but levels 1-5 must play exactly as before, and a net of 5 can happen there.
+- 2027-01-01 · stage 6 · The sway is drawn only; the rules know nothing of it. The swayed cloth is redrawn every third picture, which the frame budget needed.
+- 2027-01-01 · stage 6 · Prompt arrows lead to the enemy instead of always clockwise: a newcomer who obeyed the old ones fired down an empty lane or netted nothing. No new prompts.
+- 2027-01-01 · stage 6 · Game over names the killer and gives one line of advice; who never netted is told how to instead.
+- 2027-01-01 · stage 6 · `check:same` now compares with commit 111d137 on levels 1-5, state and events only: later levels and the screens differ on purpose. Pictures are not compared.
+- 2027-01-01 · stage 6 · The music's notes are outside the 12-voice limit, or it would cut the warnings short.
+- 2027-01-01 · stage 6 · og:url and og:image carry the full address arcade.troyanenko.com: a shared link's picture cannot be relative.
+- 2027-01-01 · stage 6 · The wake lock is asked for on every device that has it, not on phones alone.
+- 2027-01-01 · stage 6 · Commits carry no attribution trailer, as the stage's orders say.
