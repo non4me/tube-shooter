@@ -1,4 +1,4 @@
-# arcade.troyanenko.com: nginx with the game's files behind the house Traefik. Lives at /opt/www/sites/arcade on the server.
+# arcade.troyanenko.com: nginx with the game's files behind a Traefik that is already on the server.
 name: arcade
 services:
   arcade-web:
