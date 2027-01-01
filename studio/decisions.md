@@ -31,3 +31,6 @@
 - 2027-01-01 · stage 6 · og:url and og:image carry the full address arcade.troyanenko.com: a shared link's picture cannot be relative.
 - 2027-01-01 · stage 6 · The wake lock is asked for on every device that has it, not on phones alone.
 - 2027-01-01 · stage 6 · Commits carry no attribution trailer, as the stage's orders say.
+- 2027-01-01 · stage 7 · The net falls only to depth 0.55 and a gun kill pays double: one rule each in code (`netDepth`, `gunScore`); no data value alone cut the net's lead.
+- 2027-01-01 · stage 7 · Scores are not comparable with those before this stage; a saved best score is kept as it is.
+- 2027-01-01 · stage 7 · `check:same` now has the tuned commit as its base: levels 1 to 5 were changed on purpose.

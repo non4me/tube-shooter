@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { enemy, landed, of, press, quiet, run } from './helpers';
 
 describe('gun', () => {
-  it('held fire shoots every 0.10 s, at most 4 in flight', () => {
+  it('held fire shoots every 0.10 s, at most 3 in flight', () => {
     const G = quiet();
-    expect(of(run(G, 31, { fire: true }), 'shot').map(e => e.at)).toEqual([0, 6, 12, 18]);
-    expect(G.shots).toHaveLength(4);
+    expect(of(run(G, 24, { fire: true }), 'shot').map(e => e.at)).toEqual([0, 6, 12]);
+    expect(G.shots).toHaveLength(3);
     expect(of(run(G, 30, { fire: true }), 'shot').length).toBeGreaterThan(0); // the first left at d = 1
   });
   it('a shot hits the first enemy in its lane only, and is gone', () => {

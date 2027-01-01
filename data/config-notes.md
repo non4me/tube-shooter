@@ -45,7 +45,9 @@ Gun (4)
 Net (5)
 - `spoolStart`: also the least at each level and after a lost life
 - `netMin`: lanes for letting go to drop it
-- `netFall`: s from the rim to the far end
+- `netFall`: s from the rim to `netDepth`
+- `netDepth`: the deepest a net reaches; an enemy deeper is not caught
+- `gunScore`: a gun kill pays the kind's points times this
 
 Triple Reed (5)
 - `reedCatch`: enemies in one net; `reedTime`: s; `reedFrom`: the first level; `reedWarn`: s the bar is dashed at the end
@@ -83,3 +85,5 @@ Look and effects (10)
 - `changes` (section 8): from level `from` on, `groups` (from 1) get a new `first` letter or a whole new `token`.
 - `levels` (section 8): `place`: groups (from 0) with a fixed first lane, counted from the craft's lane at that moment.
 - `lateFrom`, `lateCycle`, `lateGroups`: level L > 10 takes the groups of level `lateFrom + ((k - 1) mod lateCycle)`.
+
+- `promptLead`: depth beyond `netDepth` at which the net's prompt already asks for the sweep

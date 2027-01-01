@@ -13,7 +13,8 @@ Needs Node.js 22.12+ or 24 (what the web tools declare; 25.8 has passed the same
 | Play while changing it (dev server, tweak panel on the backquote key or `?tune`) | `npm run dev` |
 | Rules under test, then the build in a browser (Vitest, Playwright) | `npm test` (quick boot test: `npm run smoke`) |
 | The built game in a headless browser: every screen, device kind, and the server's policy | `npm run check` |
-| Levels 1 to 5 as at commit 111d137: rules step by step, then page input | `npm run check:same` |
+| Levels 1 to 5 as at an earlier commit: rules step by step (the base is in the script), then page input | `npm run check:same` |
+| Simulated players: length of a run, scores, causes of death, lives a level (`design/balance.md`) | `npm run balance` |
 | The music measured: clipping, loudness, warnings 6 dB over it (`-- --wav DIR` writes a minute of levels 1, 5, 10) | `npm run check:sound` |
 | A frame of level 15 with everything on, processor slowed 4 times | `npm run check:frame` |
 | Draw the page icon, share picture and manifest again (`assets/page/`) | `npm run page-files` |

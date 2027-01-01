@@ -9,13 +9,13 @@ describe('score and extra lives', () => {
     const G = quiet(); G.score = from; G.nextExtra = from + 50; kill(G);
     expect(G.lives).toBe(lives);
   });
-  it('they come at 20,000, 50,000 and every 50,000 after', () => {
+  it('they come at 50,000, 100,000 and every 100,000 after', () => {
     const G = quiet(), marks: number[] = [G.nextExtra];
     for (let i = 0; i < 3; i++) { G.score = G.nextExtra - 50; kill(G); marks.push(G.nextExtra); }
-    expect(marks).toEqual([20000, 50000, 100000, 150000]);
+    expect(marks).toEqual([50000, 100000, 200000, 300000]);
   });
   it('never more than 6 lives', () => {
-    const G = quiet(); G.lives = 6; G.score = 19950; kill(G);
+    const G = quiet(); G.lives = 6; G.score = 49950; kill(G);
     expect(G.lives).toBe(6);
   });
 });
@@ -52,23 +52,23 @@ describe('a life lost', () => {
 
 describe('the rim', () => {
   const holes = (G: ReturnType<typeof quiet>, n: number) => { for (let i = 0; i < n; i++) G.holes[5 + i] = true; };
-  it('gives way at half the lanes: a life, and every hole mended', () => {
-    const G = quiet(); holes(G, 5); run(G, 1);
+  it('gives way at three tenths of the lanes: a life, and every hole mended', () => {
+    const G = quiet(); holes(G, 3); run(G, 1);
     expect(G.lives).toBe(3);
-    holes(G, 6);
+    holes(G, 4);
     expect(of(run(G, 1), 'death')[0].cause).toBe('THE RIM GAVE WAY');
     expect([G.lives, R.holeCount(G)]).toEqual([2, 0]);
   });
-  it('half is rounded up on an odd count', () => {
+  it('a part of a lane is rounded up', () => {
     const G = quiet(); G.tube = { ...G.tube, n: 13 };
-    expect(R.holesMax(G)).toBe(7);
+    expect(R.holesMax(G)).toBe(4);
   });
   it('gives way even while the craft is safe', () => {
-    const G = quiet(); G.safeT = 2; holes(G, 6); run(G, 1);
+    const G = quiet(); G.safeT = 2; holes(G, 4); run(G, 1);
     expect(G.lives).toBe(2);
   });
-  it('another death with half the rim holed mends it at no extra cost', () => {
-    const G = quiet(); holes(G, 6); enemy(G, 'M', 2, 0.001); run(G, 1);
+  it('another death with that much of the rim holed mends it at no extra cost', () => {
+    const G = quiet(); holes(G, 4); enemy(G, 'M', 2, 0.001); run(G, 1);
     expect([G.lives, R.holeCount(G)]).toEqual([2, 0]);
   });
 });

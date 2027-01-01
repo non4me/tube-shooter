@@ -141,10 +141,11 @@ function promptNow() {
 /** The prompt stands where nothing plays: beside the tube, or above it when the window is too narrow (numbers 9). */
 function drawPrompt() {
   const G = app.G, what = promptNow(); if (!what) return;
+  const early = what === 'net' && !G.thread && G.enemies.length > 0 && !G.enemies.some(e => !e.landed && e.d <= tune.netDepth + tune.promptLead); // no net reaches them yet
   const s = size(1.25), side = what === 'move' ? '' : what === 'fire' ? 'left' : 'right', box = look.tubeBox(), P = look.pad;
-  const words = what === 'move' ? [app.device === 'touch' ? 'DRAG' : 'MOVE'] : what === 'fire' ? ['HOLD', 'TO FIRE'] : app.device === 'touch' ? ['TAP,', 'SWEEP,', 'LIFT'] : ['HOLD,', 'SWEEP,', 'LET GO'];
+  const words = what === 'move' ? [app.device === 'touch' ? 'DRAG' : 'MOVE'] : what === 'fire' ? ['HOLD', 'TO FIRE'] : early ? ['LET THEM', 'CLIMB'] : app.device === 'touch' ? ['TAP,', 'SWEEP,', 'LIFT'] : ['HOLD,', 'SWEEP,', 'LET GO'];
   const name = app.device === 'mouse' ? 'mouse' : app.device === 'touch' ? 'thumb' : what === 'move' ? 'ARROWS' : what === 'fire' ? 'SPACE' : 'X';
-  const at = what !== 'net' ? 0 : !G.thread ? 0 : rules.laid(G) < 3 ? 1 : 2, ink = (k: number) => what === 'net' && k === at ? INK.thread : INK.text;
+  const at = what !== 'net' ? 0 : !G.thread ? early ? -1 : 0 : rules.laid(G) < 3 ? 1 : 2, ink = (k: number) => what === 'net' && k === at ? INK.thread : INK.text;
   const tall = s * 2.1, wide = name === 'mouse' || name === 'thumb' ? tall * (side ? 0.8 : 1.5) : Math.max(tall * 0.8, name.length * tall * 0.34 + tall * 0.4);
   const column = Math.max(wide, s * 4.9) + s * 1.2, h = tall + words.length * s * 1.4 + s * 1.2;
   if (box.x0 - P.left - 12 >= column) { // beside it, one word a line
@@ -155,7 +156,7 @@ function drawPrompt() {
     look.plate(look.W / 2, y, w, s * 2.6, 0.66); icon(name, look.W / 2 - w / 2 + s * 0.6 + wide / 2, y, tall, side); let px = look.W / 2 - w / 2 + wide + s * 1.2;
     words.forEach((t, k) => { px += text(t, px, y + 1, s, ink(k), 'left', 800) + gap; });
   }
-  const net = what === 'net' ? sweep(G, Math.min(tune.promptThread, G.spool + rules.laid(G))) : null, way = net || (G.thread ? null : toEnemy(G)); if (way) drawArrow(way, net ? INK.thread : INK.shot); // teal: sweep here; ivory: go there first
+  const net = what === 'net' ? sweep(G, Math.min(tune.promptThread, G.spool + rules.laid(G)), tune.netDepth + tune.promptLead) : null, way = net || (G.thread ? null : toEnemy(G)); if (way) drawArrow(way, net ? INK.thread : INK.shot); // teal: sweep here; ivory: go there first
 }
 /** Along the rim, just inside it. */
 function drawArrow(w: Arrow, ink: string) {
@@ -184,11 +185,11 @@ function drawPause() {
 /** How a run ended, and what would have helped: by the cause, or by the kind that reached the rim. */
 const ENDS: Record<string, [string, string]> = {
   shot: ['A lacewing\u2019s shot hit you', 'Your gun cannot stop a shot: step aside, or drop a net over it.'],
-  rim: ['Half the rim was eaten', 'Drop a net across the holes: it mends them.'],
+  rim: ['A third of the rim was eaten', 'Drop a net across the holes: it mends them.'],
   M: ['A miller reached you at the rim', 'Clear your own lane first, or step out of it.'],
   L: ['A lacewing reached you at the rim', 'Shoot it while it hovers and lights up.'],
   S: ['A silverfish reached you at the rim', 'It dodges: shoot, follow it, shoot again. Or net it.'],
-  W: ['A weevil reached you at the rim', 'It takes 8 hits but only one net.'],
+  W: ['A weevil reached you at the rim', 'It takes 5 hits but only one net.'],
   E: ['An earwig reached you at the rim', 'It runs at any thread left out: drop yours sooner.'],
   C: ['A cocoon fell on you', 'Hit it 3 times as it hangs, or leave the marked lanes.'],
 };

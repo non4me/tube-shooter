@@ -9,7 +9,7 @@ const sizes = (L: number) => R.levelSpec(L).groups.join('').length;
 describe('levels 1 to 10', () => {
   it('f, gap, spits in flight and the number of enemies are the table\'s', () => {
     const rows = Array.from({ length: 10 }, (_, i) => { const s = R.levelSpec(i + 1); return [s.f, s.gap, s.spits, sizes(i + 1)]; });
-    expect(rows).toEqual([[1, 2.3, 0, 18], [1.1, 2.2, 2, 25], [1.2, 2.1, 2, 29], [1.3, 2, 3, 32], [1.4, 1.9, 3, 40], [1.47, 1.8, 4, 47], [1.54, 1.7, 4, 49], [1.61, 1.6, 5, 56], [1.68, 1.5, 5, 66], [1.75, 1.4, 6, 76]]);
+    expect(rows).toEqual([[1, 2.2, 0, 18], [1.2, 2.05, 2, 25], [1.36, 1.95, 2, 29], [1.5, 1.8, 3, 40], [1.66, 1.6, 3, 40], [1.8, 1.3, 4, 47], [1.9, 1.2, 4, 49], [1.95, 1.25, 5, 56], [1.98, 1.3, 5, 66], [2, 1.4, 6, 76]]);
   });
 });
 
@@ -28,7 +28,7 @@ describe('groups', () => {
     const G = start(2), far = [] as number[];
     const seen = run(G, 400, () => { for (const e of G.enemies) { e.d = 1; if (!far.includes(e.id)) far.push(e.id); } return {}; });
     const at = of(seen, 'group').map(e => e.at);
-    expect((at[1] - at[0]) * DT).toBeCloseTo(2.2, 1);
+    expect((at[1] - at[0]) * DT).toBeCloseTo(2.05, 1);
   });
   it('or 0.5 s after the tube is empty', () => {
     const G = start(2);
@@ -68,13 +68,13 @@ describe('groups', () => {
 describe('after level 10', () => {
   it('f, gap and spits go on growing to their limits', () => {
     const of3 = (L: number) => { const s = R.levelSpec(L); return [Number(s.f.toFixed(2)), Number(s.gap.toFixed(2)), s.spits]; };
-    expect([of3(11), of3(14), of3(60)]).toEqual([[1.81, 1.35, 6], [1.99, 1.2, 7], [2.6, 0.8, 8]]);
+    expect([of3(11), of3(14), of3(60)]).toEqual([[2.04, 1.32, 6], [2.16, 1.08, 7], [2.8, 0.75, 8]]);
   });
-  it('the groups are those of levels 6 to 10 in turn, then min(k, 10) more', () => {
+  it('the groups are those of levels 8 to 10 in turn, then min(k, 10) more', () => {
     const groups = (L: number) => R.levelSpec(L).groups.join(' ');
-    const late = (row: number) => TABLES.levels[row].groups.split(' ').map((g, i) => i === 5 || i === 13 ? 'C' : i === 2 || i === 8 ? 'E' + g.slice(1) : g).join(' '); // as from level 7
-    expect(groups(11)).toBe(late(5) + ' MMM');
-    expect(groups(16)).toBe(late(5) + ' MMM SMS WL MLM SWS MMM');
+    const late = (row: number) => TABLES.levels[row].groups.split(' ').map((g, i) => i === 5 || i === 13 ? 'C' : i === 2 || i === 8 || i === 12 || i === 16 ? 'E' + g.slice(1) : g).join(' '); // as from level 7
+    expect(groups(11)).toBe(late(7) + ' MMM');
+    expect(groups(16)).toBe(late(9) + ' MMM SMS WL MLM SWS MMM');
     expect(groups(25)).toBe(late(9) + ' MMM SMS WL MLM SWS MMM SMS WL MLM SWS');
   });
   it('the shapes come round again, mirrored on 11 to 20 and plain again on 21', () => {

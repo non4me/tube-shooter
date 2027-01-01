@@ -18,6 +18,7 @@
     "check:same": "npm run build:single && node tools/same-rules.mjs && node tools/same-page.mjs",
     "check:sound": "node tools/listen.mjs",
     "check:frame": "npm run build:single && node tools/frame.mjs",
+    "balance": "node tools/balance.mjs",
     "page-files": "node tools/page-files.mjs"
   },
   "devDependencies": {

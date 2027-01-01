@@ -68,12 +68,12 @@ function thinker(skill, style, seed, { tune, tables }) {
     const T = G.tube, c = G.craft.lane, most = G.spool; let best = null;
     if (most < 2) return null;
     const list = view.filter(e => !e.landed), blocked = new Set(view.filter(e => e.landed).map(e => e.lane));
-    for (const e of list) for (const dir of [1, -1]) {
+    for (const e of list) if (e.d <= tune.netDepth) for (const dir of [1, -1]) {
       const from = e.lane, way = Math.abs(gap(T, c, from));
       for (let len = 2; len <= Math.min(most, T.n - 1); len++) {
         const lanes = []; for (let k = 0; k < len; k++) { const l = wrap(T, from + dir * k); if (l < 0 || l >= T.n || blocked.has(l)) break; lanes.push(l); }
         if (lanes.length < len) break;
-        const got = list.filter(o => lanes.includes(o.lane)), time = (way + len) / P.hand + P.slack + 0.15;
+        const got = list.filter(o => lanes.includes(o.lane) && o.d <= tune.netDepth), time = (way + len) / P.hand + P.slack + 0.15;
         if (got.some(o => soon(o, f) < time + (o.kind === 'E' ? 0 : 0.25)) || got[got.length - 1] === undefined) continue;
         const n = got.length, worth = got.reduce((s, o) => s + K[o.kind].points, 0) * Math.min(n, tune.netMultMax);
         const holes = lanes.filter(l => G.holes[l]).length;
@@ -174,13 +174,15 @@ function mindless(what) {
 // ---- One run, measured -------------------------------------------------------------------------------------
 function play(rules, name, seed) {
   const { R } = rules, [a, b] = name.split(' '), G = R.create(seed), mind = SKILLS[a] ? thinker(a, b, seed, rules) : mindless(name);
-  const out = { time: 0, level: 1, score: 0, net: 0, causes: {}, killers: {}, lost: {}, came: {}, landed: {}, empty: 0, full: 0, steps: 0, nets: {}, spent: 0, big: 0, cap: 0, whole: 0 };
+  const out = { time: 0, level: 1, score: 0, net: 0, causes: {}, killers: {}, lost: {}, came: {}, landed: {}, empty: 0, full: 0, steps: 0, nets: {}, spent: 0, big: 0, cap: 0, whole: 0, cuts: {}, pins: 0 };
   const add = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; }; let eaters = [], level = 1;
   for (let i = 0; G.mode !== 'over' && i < CAP * 60; i++) {
     const was = G.mode, ev = R.step(G, was === 'play' ? mind(G) : {});
     if (was === 'play') { out.steps++; const n = G.spool + R.laid(G); if (n === 0) out.empty++; if (n >= rules.tune.spoolMax) out.full++; }
     for (const e of ev) {
       if (e.type === 'drop') { out.net += e.sum; add(out.nets, Math.min(e.n, 8)); out.spent += e.lanes.length; }
+      else if (e.type === 'pin') out.pins++;
+      else if (e.type === 'cut') add(out.cuts, ev.some(o => o.type === 'eat') ? 'C' : ev.find(o => o.type === 'land' && o.lane === e.lane)?.kind ?? 'spit');
       else if (e.type === 'hole') eaters.push([e.lane, e.kind]);
       else if (e.type === 'mend') eaters = eaters.filter(x => !e.lanes.includes(x[0]));
       else if (e.type === 'spawn') add(out.came, e.kind);
@@ -201,7 +203,8 @@ function play(rules, name, seed) {
 }
 
 // ---- Shared out over processes; BALANCE_PART is one share ------------------------------------------------------
-if (process.env.BALANCE_PART) {
+export { PLAYERS, load, play, summary };
+if (process.env.BALANCE_LIB) { /* another script uses the players */ } else if (process.env.BALANCE_PART) {
   const [k, n] = process.env.BALANCE_PART.split('/').map(Number), rules = await load(), out = [];
   PLAYERS.forEach((p, i) => { for (let s = 1; s <= SEEDS; s++) if ((s + i) % n === k) out.push([p, s, play(rules, p, s)]); });
   process.stdout.write(JSON.stringify(out), () => process.exit(0));
@@ -218,7 +221,8 @@ function summary(all) {
   for (const [p, l] of Object.entries(all)) {
     const k = {}, c = {}; let n = 0; for (const r of l) { for (const x in r.killers) { k[x] = (k[x] || 0) + r.killers[x]; n += r.killers[x]; } for (const x in r.causes) c[x[0] === 'R' ? 'reach' : x[0] === 'H' ? 'shot' : 'rim'] = (c[x[0] === 'R' ? 'reach' : x[0] === 'H' ? 'shot' : 'rim'] || 0) + r.causes[x]; }
     for (const o of [k, c]) for (const x in o) o[x] = +(o[x] / n).toFixed(2);
-    out[p] = { min: +mid(l.map(r => r.time / 60)).toFixed(2), level: mid(l.map(r => r.level)), score: mid(l.map(r => r.score)), past4: +(l.filter(r => r.level > 4).length / l.length).toFixed(2), k, c };
+    out[p] = { min: +mid(l.map(r => r.time / 60)).toFixed(2), level: mid(l.map(r => r.level)), score: mid(l.map(r => r.score)), past4: +(l.filter(r => r.level > 4).length / l.length).toFixed(2), k, c,
+      lost: Array.from({ length: 22 }, (_, i) => l.filter(r => r.level > i)).map((h, i) => h.length > l.length / 8 ? +(h.reduce((s, r) => s + (r.lost[i + 1] || 0), 0) / h.length).toFixed(1) : '') };
   }
   return out;
 }
@@ -235,6 +239,7 @@ function report(all) {
     return { player: p, minutes: of(r => r.time / 60).map(x => x.toFixed(1)).join(' / '), level: of(r => r.level).join(' / '), score: of(r => Math.round(r.score / 100) / 10).map(x => x + 'k').join(' / '), 'from nets': pct(sum(l.map(r => r.net)) / sum(l.map(r => r.score))), 'nets a min': (drops / (steps / 3600)).toFixed(1), 'mean n': (sum(Object.entries(nets).map(([k, v]) => k * v)) / (drops || 1)).toFixed(1), empty: pct(sum(l.map(r => r.empty)) / steps), full: pct(sum(l.map(r => r.full)) / steps), capped: sum(l.map(r => r.cap)) }; }));
   table('Lives lost to (share), and lives lost for 100 of each kind that came', names.map(p => { const l = all[p], c = merged(l, 'causes'), k = merged(l, 'killers'), came = merged(l, 'came'), n = sum(Object.values(c)) || 1;
     return { player: p, reached: pct((c['REACHED AT THE RIM'] || 0) / n), shot: pct((c['HIT BY A SHOT'] || 0) / n), rim: pct((c['THE RIM GAVE WAY'] || 0) / n), ...Object.fromEntries(KINDS.map(x => [x, came[x] ? `${pct((k[x] || 0) / n)} (${(100 * (k[x] || 0) / came[x]).toFixed(1)})` : '-'])) }; }));
+  table('Threads cut, of those pinned, and by whom', names.filter(p => !p.endsWith('gun') && all[p].some(r => r.pins)).map(p => { const c = merged(all[p], 'cuts'), n = sum(Object.values(c)), pins = sum(all[p].map(r => r.pins)); return { player: p, cut: (100 * n / pins).toFixed(1) + '%', ...Object.fromEntries([...KINDS, 'spit'].map(k => [k, pct((c[k] || 0) / (n || 1))])) }; }));
   const LV = Array.from({ length: 20 }, (_, i) => i + 1);
   const perLevel = f => names.map(p => ({ player: p, ...Object.fromEntries(LV.map(L => { const here = all[p].filter(r => r.level >= L); return ['L' + L, here.length >= 10 ? f(here, L) : '']; })) }));
   table('Lives lost on each level, for each run that reached it', perLevel((here, L) => (sum(here.map(r => r.lost[L] || 0)) / here.length).toFixed(1)));

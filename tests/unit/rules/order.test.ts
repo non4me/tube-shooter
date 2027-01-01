@@ -18,7 +18,7 @@ describe('two events in one step', () => {
   it('a shot comes before an arrival: it saves the life', () => {
     const G = quiet(); enemy(G, 'M', 2, 0.001); G.shots.push({ id: 90, lane: 2, d: 0, pd: 0 });
     run(G, 1);
-    expect([G.lives, G.score]).toEqual([3, 50]);
+    expect([G.lives, G.score]).toEqual([3, 100]);
   });
   it('a life lost to an enemy leaves a spit arriving with it no second one, and no spawn', () => {
     const G = quiet(); G.levelT = 100; enemy(G, 'M', 2, 0.001); G.spits.push({ id: 90, lane: 2, d: 0.001, pd: 0.001 });

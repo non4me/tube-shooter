@@ -14,7 +14,7 @@
 
 **Question:** Is "shoot it now, or let it climb and net it with others?" still a real choice after ten minutes? *(guessed)*
 
-**Hooks:** The net. Pin a thread to the rim, sweep sideways to stretch it over more lanes, let go, and it falls down the tube and takes everything in those lanes. Each catch is worth its points times the number caught. While the thread is out the gun is dead, and anything that reaches the thread cuts it. Only gun kills give more thread. *(guessed)*
+**Hooks:** The net. Pin a thread to the rim, sweep sideways to stretch it over more lanes, let go, and it falls down the tube and takes everything in those lanes down to half the tube's depth. Each catch is worth its points times the number caught. While the thread is out the gun is dead, and anything that reaches the thread cuts it. Only gun kills give more thread. *(guessed)*
 
 **Intent:** none.
 
@@ -38,7 +38,7 @@ Level 1 is gentle, and only an ignored moth can hurt; level 2 brings the first s
 The first real trouble is level 3, one to two minutes in: shots come up the lanes while dodging silverfish pull the aim away. *(guessed)*
 Level 4 adds armoured weevils that soak up the gun and make the net the quick answer. *(guessed)*
 A hit costs one of three lives and the level goes on from there; the last life ends the run. *(guessed)*
-A first run lasts 2 to 4 minutes and a practised one 10 to 15, because speed, group size and shots keep growing after level 10.
+A first run lasts 2 to 3 minutes, an average one 5 to 9 and a strong one 12 to 18 (simulated players, `design/balance.md`), because speed, group size and shots keep growing after level 10.
 
 ## Core loop
 - Shoot climbing enemies: each gun kill is safe, scores its plain value and winds one length of thread. *(guessed)*
@@ -48,7 +48,7 @@ A first run lasts 2 to 4 minutes and a practised one 10 to 15, because speed, gr
 
 ## Goal & fail state
 - Goal: beat your best score; levels never run out. *(guessed)*
-- Fail: a life is lost when a shot or an enemy reaches the rim in the craft's lane, or when half the rim is eaten; the run ends with the last of three lives. *(guessed)*
+- Fail: a life is lost when a shot or an enemy reaches the rim in the craft's lane, or when a third of the rim is eaten; the run ends with the last of three lives. *(guessed)*
 
 ## Features
 First build: a complete small game.
@@ -66,7 +66,7 @@ First build: a complete small game.
 - [x] Triple Reed: a net of 5 or more makes the gun fire three lanes wide for a while (numbers 5)
 - [x] Music: a quiet loom beat that gains layers with the level (numbers 10)
 - [x] Swaying tubes from level 11 (numbers 8)
-- [ ] Balance pass with simulated players, and 60 frames a second at the busiest level
+- [x] Balance pass with simulated players, and 60 frames a second at the busiest level
 
 ## Keep
 

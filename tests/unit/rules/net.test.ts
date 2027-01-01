@@ -88,14 +88,14 @@ describe('drop', () => {
     const G = quiet(); press(G, 'down'); go(G, 1); press(G, 'let'); press(G, 'up');
     expect(R.laid(G)).toBe(2);
   });
-  it('catches every enemy on a threaded lane at any depth, each worth its points × n', () => {
-    const G = threaded(2); enemy(G, 'M', 2, 0.99); enemy(G, 'M', 3, 0.5); enemy(G, 'M', 4, 0.1); const other = enemy(G, 'M', 5, 0.5);
+  it('catches every enemy on a threaded lane down to depth 0.55, each worth its points × n', () => {
+    const G = threaded(2); enemy(G, 'M', 2, 0.54); enemy(G, 'M', 3, 0.5); enemy(G, 'M', 4, 0.1); const other = [enemy(G, 'M', 5, 0.5), enemy(G, 'M', 3, 0.56)]; // beside it, and too deep
     const drop = of(press(G, 'down'), 'drop')[0];
     expect([drop.n, drop.sum, G.score]).toEqual([3, 450, 450]);
-    expect(G.enemies).toEqual([other]);
+    expect(G.enemies).toEqual(other);
   });
   it('the multiplier stops at 8', () => {
-    const G = threaded(2); for (let i = 0; i < 9; i++) enemy(G, 'M', 3, 0.3 + i * 0.07);
+    const G = threaded(2); for (let i = 0; i < 9; i++) enemy(G, 'M', 3, 0.1 + i * 0.05);
     expect(of(press(G, 'down'), 'drop')[0].sum).toBe(9 * 50 * 8);
   });
   it('a catch gives no thread back, and spends what was laid', () => {

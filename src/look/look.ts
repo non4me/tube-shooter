@@ -94,7 +94,8 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
       const d = k / 42, p = edge(i, d), q = edge(i + 1, d); g.strokeStyle = alpha('#8E97C4', 0.055 * persp(d) + 0.012); g.lineWidth = 1; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
     }
     g.restore();
-    weave(g, i, n, 1);
+    weave(g, i, n, tune.netDepth);
+    { const p = edge(i, tune.netDepth), q = edge(i + 1, tune.netDepth); g.strokeStyle = alpha(INK.thread, 0.26); g.lineWidth = 1.2; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); } // how deep a net falls
     const lamp = g.createLinearGradient(a[0], a[1], b[0], b[1]); lamp.addColorStop(0, 'rgba(255,176,96,0.07)'); lamp.addColorStop(0.4, 'rgba(255,160,90,0.02)'); lamp.addColorStop(0.7, 'rgba(255,160,90,0)');
     g.beginPath(); lanePath(g, i, 0, 1); g.fillStyle = lamp; g.fill();
     for (const j of [i, i + 1]) { const p = edge(j, 0), q = edge(j, 1); g.strokeStyle = INK.line; g.lineWidth = 1.5; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
@@ -301,9 +302,11 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
   function drawThread(G: State, lanes: number[], place: { x: number; y: number }) {
     const th = G.thread!;
     for (const i of lanes) { // the lanes it would fall down
-      const a = middle(i, 0), b = middle(i, 1), c = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); c.addColorStop(0, alpha(INK.thread, 0.24)); c.addColorStop(0.55, alpha(INK.thread, 0.09)); c.addColorStop(1, alpha(INK.thread, 0.02));
-      ctx.beginPath(); lanePath(ctx, i, 0, 1); ctx.fillStyle = c; ctx.fill();
+      const a = middle(i, 0), b = middle(i, tune.netDepth), c = ctx.createLinearGradient(a[0], a[1], b[0], b[1]); c.addColorStop(0, alpha(INK.thread, 0.24)); c.addColorStop(1, alpha(INK.thread, 0.09));
+      ctx.beginPath(); lanePath(ctx, i, 0, tune.netDepth); ctx.fillStyle = c; ctx.fill();
     }
+    ctx.beginPath(); for (const i of lanes) { const p = edge(i, tune.netDepth), q = edge(i + 1, tune.netDepth); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); } // and no deeper than this
+    ctx.strokeStyle = INK.thread; ctx.lineWidth = Math.max(2, U * 0.008); ctx.lineCap = 'butt'; ctx.stroke();
     const s = Math.sign(th.off) || 1, w = Math.max(4.5, U * 0.021), pts: Point[] = [];
     lanes.forEach((l, k) => { if (!k) pts.push(edge(s > 0 ? l : l + 1, 0)); pts.push(edge(s > 0 ? l + 1 : l, 0)); });
     const slack = fx.tautT > 0 && !settings.reduced ? Math.sin(fx.t * 90) * 2.2 * fx.tautT / 0.2 : 0;
@@ -319,8 +322,10 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     for (const pass of [['#06211F', Math.max(4, w * 0.11)], [INK.thread, Math.max(2, w * 0.055)]] as Stroke[]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.lineCap = 'round'; ctx.lineJoin = 'miter'; ctx.beginPath(); for (const sx of [-1, 1]) for (const sy of [-1, 1]) { ctx.moveTo(sx * r, sy * (r - k)); ctx.lineTo(sx * r, sy * r); ctx.lineTo(sx * (r - k), sy * r); } ctx.stroke(); }
     ctx.restore();
   }
+  /** How deep a falling net is in this picture. */
+  const netAt = (n: Net, al: number) => tune.netDepth * Math.min(1, (n.t + al / 60) / tune.netFall);
   function drawNet(n: Net, al: number) {
-    const d = Math.min(1, n.d + al / 60 / tune.netFall), fade = n.t > tune.netFall ? Math.max(0, 1 - (n.t - tune.netFall) / 0.1) : 1, back = Math.max(0, d - 0.26), count = n.lanes.length;
+    const d = netAt(n, al), fade = n.t > tune.netFall ? Math.max(0, 1 - (n.t - tune.netFall) / 0.1) : 1, back = Math.max(0, d - 0.26), count = n.lanes.length;
     const s = count > 1 && Geo.lane(tube, n.lanes[0] + 1) !== n.lanes[1] ? -1 : 1, list = s > 0 ? n.lanes : n.lanes.slice().reverse();
     const sag = (k: number, u: number, v: number) => { const x = (k + u) / count; return back + (d - back) * v * (0.72 + 0.28 * Math.sin(Math.PI * x)); };
     ctx.save(); ctx.globalAlpha = fade; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -401,7 +406,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     ctx.save();
     if (fx.shakeT > 0 && !settings.reduced) { const k = tune.shakePx * fx.shakeT / tune.shakeTime; ctx.translate(Math.sin(t * 190) * k, Math.cos(t * 230) * k * 0.7); backdrop(); }
     const lanes = R_.threadLanes(G), caught = new Set(R_.wouldCatch(G)), craft = G.craft.lane, pc = craftPlace();
-    for (const n of G.nets) for (const l of n.lanes) weave(ctx, l, Math.min(3, baked[l] + 1), Math.min(1, n.d + al / 60 / tune.netFall));
+    for (const n of G.nets) for (const l of n.lanes) weave(ctx, l, Math.min(3, baked[l] + 1), netAt(n, al));
     if (o.craft !== false) { // the lane the gun looks down: a little lamp light, and the notch at its far end
       const a = middle(craft, 0), b = middle(craft, 1), c = ctx.createLinearGradient(a[0], a[1], b[0], b[1]), k = G.thread ? 0.4 : 1; c.addColorStop(0, `rgba(255,236,190,${0.15 * k})`); c.addColorStop(1, `rgba(255,236,190,${0.035 * k})`);
       ctx.beginPath(); lanePath(ctx, craft, 0, 1); ctx.fillStyle = c; ctx.fill();
@@ -430,7 +435,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
       if (caught.has(e)) bracket(q.x, q.y, q.w, q.a);
     }
     for (const n of G.nets) {
-      const nd = Math.min(1, n.d + al / 60 / tune.netFall);
+      const nd = netAt(n, al);
       for (const e of n.caught) if (!e.burst && e.d > nd) { const q = place(e.lane, e.d, 0, 0); figure(ctx, e.kind, q.x, q.y, q.w, q.a, 0, { hp: e.hp }); bracket(q.x, q.y, q.w * 0.85, q.a); }
       drawNet(n, al);
     }

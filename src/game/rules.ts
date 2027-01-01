@@ -171,8 +171,10 @@ export function makeRules(tune: Tune, TABLES: Tables) {
     G.spool--; G.thread = { pin: G.craft.lane, off: 0, held, t: 0 };
     emit('pin', { lane: G.craft.lane });
   }
+  /** The enemies a drop would catch now: in the thread's lanes, no deeper than the net falls. */
+  function wouldCatch(G: State) { const l = threadLanes(G); return l.length ? G.enemies.filter(e => !e.landed && e.d <= tune.netDepth && l.includes(e.lane)) : []; }
   function drop(G: State) {
-    const lanes = threadLanes(G), caught = G.enemies.filter(e => !e.landed && lanes.includes(e.lane));
+    const lanes = threadLanes(G), caught = wouldCatch(G);
     const n = caught.length, mult = Math.min(n, tune.netMultMax);
     const sum = caught.reduce((s, e) => s + TABLES.kinds[e.kind].points * mult, 0);
     const mended = lanes.filter(l => G.holes[l]);
@@ -201,8 +203,9 @@ export function makeRules(tune: Tune, TABLES: Tables) {
   function kill(G: State, e: Enemy, side: boolean) {
     G.enemies.splice(G.enemies.indexOf(e), 1); G.gunKills++;
     if (G.spool + laid(G) < tune.spoolMax) G.spool = Math.min(tune.spoolMax - laid(G), G.spool + tune.spoolPerKill);
-    emit('kill', { kind: e.kind, lane: e.lane, d: e.d, points: TABLES.kinds[e.kind].points, side });
-    addScore(G, TABLES.kinds[e.kind].points);
+    const points = TABLES.kinds[e.kind].points * tune.gunScore; // so a net of one pays less than a shot, and of two the same
+    emit('kill', { kind: e.kind, lane: e.lane, d: e.d, points, side });
+    addScore(G, points);
   }
   function sideTarget(G: State, dir: number): Enemy | null { // the landed enemy in the next intact lane that way
     for (let k = 1; k < G.tube.n; k++) {
@@ -446,7 +449,7 @@ export function makeRules(tune: Tune, TABLES: Tables) {
 
   function fallNets(G: State) { // the catch is settled already: this only tells when the falling net passes each one
     for (const n of G.nets) {
-      n.t += DT; n.d = Math.min(1, n.t / tune.netFall);
+      n.t += DT; n.d = tune.netDepth * Math.min(1, n.t / tune.netFall);
       for (const e of n.caught) if (!e.burst && e.d <= n.d) { e.burst = true; emit('burst', { kind: e.kind, lane: e.lane, d: e.d }); }
     }
     G.nets = G.nets.filter(n => n.t < tune.netFall + 0.1);
@@ -482,9 +485,7 @@ export function makeRules(tune: Tune, TABLES: Tables) {
     return ev;
   }
 
-  return { create, step, levelSpec, loadLevel, threadLanes, around, landedAt, holeCount, holesMax, laid, DT,
-    /** The lanes' enemies a drop would catch now. */
-    wouldCatch: (G: State) => { const l = threadLanes(G); return l.length ? G.enemies.filter(e => !e.landed && l.includes(e.lane)) : []; } };
+  return { create, step, levelSpec, loadLevel, threadLanes, around, landedAt, holeCount, holesMax, laid, DT, wouldCatch };
 }
 
 export type Rules = ReturnType<typeof makeRules>;

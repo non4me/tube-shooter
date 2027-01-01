@@ -75,9 +75,9 @@ The craft lies along the rim, just outside it: a weaver's shuttle, pointed at bo
 - M, N and F work on every screen; R works on Pause and Game over only.
 
 ## 4. Gun
-- Held fire: a shot every 0.10 s, at most 4 in flight. Shots fly at 1.67 d/s and vanish at d = 1. So close targets are hit faster (10 a second) and an empty lane slows the gun (6.7).
+- Held fire: a shot every 0.10 s, at most 3 in flight. Shots fly at 2.5 d/s and vanish at d = 1. So a target nearer than 0.75 is hit 10 times a second and an empty lane slows the gun (7.5): firing blindly is worth less than aiming.
 - A shot hits the first enemy in its lane within 0.02 of the depths it crossed this step, for 1 damage, and is gone. **Shots do not touch spits**: step aside, or net them.
-- **Side shot:** while the next intact lane on either side (looking across holes) has a landed enemy, each shot the gun would fire, one every 0.10 s while held, becomes a side shot instead of going down the lane: 1 damage at once to that enemy, on both sides together if both have one. It ignores the 4-in-flight limit.
+- **Side shot:** while the next intact lane on either side (looking across holes) has a landed enemy, each shot the gun would fire, one every 0.10 s while held, becomes a side shot instead of going down the lane: 1 damage at once to that enemy, on both sides together if both have one. It ignores the 3-in-flight limit.
 - The gun is dead while a thread is out. Shots already in flight go on.
 
 ## 5. The net (the hook)
@@ -86,13 +86,13 @@ Thread is a whole number. The spool plus the lanes threaded never exceeds 8: a k
 1. **Pin** (press). Needs 1 thread; takes 1. The craft's lane is the first lane of the thread. With 0 thread: a dry click, nothing else.
 2. **Stretch.** Each step to a new lane takes 1 and adds that lane. Stepping back along the thread gives 1 back. At 0 thread it is taut: the craft cannot go further that way, only back. Going back past the pin stretches the other way. While a thread is out, **holes count as ordinary lanes**: the craft may stand on them.
 3. **Drop.** Letting go of the button or key drops the net if 2 or more lanes are threaded. Letting go with 1 lane leaves the thread pinned, and the next press drops it, on the press, whatever its width by then: so a tap-sweep-tap works as well as a hold. On touch, any lift after the pinning tap drops it.
-4. **The catch** is settled at once: every enemy whose lane is threaded, at any depth, is caught; `n` = how many. Each is worth its points × min(n, 8). They stop, leave play (nothing can hit them and they hit nothing), and burst as the net passes: it falls from d = 0 to 1 in 0.35 s. All spits in those lanes vanish at once, for no points. All holes in those lanes are mended at once.
+4. **The catch** is settled at once: every enemy whose lane is threaded and that is **no deeper than 0.55** (`netDepth`) is caught; `n` = how many. Each is worth its points × min(n, 8). They stop, leave play (nothing can hit them and they hit nothing), and burst as the net passes: it falls from d = 0 to 0.55 in 0.35 s. So a net is bought with waiting: what is deeper must be let climb first. A fine line across the cloth shows that depth, bright under a thread. All spits in those lanes vanish at once, for no points. All holes in those lanes are mended at once.
 5. The thread used is spent, caught anything or not. Gun and a new pin work again at once.
 6. **Cut:** when an enemy or a spit reaches d = 0 on a threaded lane other than the craft's, the whole thread is lost with all its lengths. The enemy lands there; the spit is gone. On the craft's own lane it is a lost life (section 7).
 
 Edge cases:
 - Cut, or a life lost, while the craft stands on a hole: it hops to the nearest intact lane with no landed enemy, searching the pin's way first on a tie.
-- An enemy or spit that enters a threaded lane after the drop is not caught. Members of a group not yet spawned (section 8) are not caught; those already in the tube are.
+- An enemy or spit that enters a threaded lane after the drop is not caught. Members of a group not yet spawned (section 8) are not caught; those already in the tube and within the net's depth are.
 - The level ends with a thread out: it returns to the spool in full.
 - 8 is below every tube's N, so a thread can never close the ring or overlap itself.
 - A landed enemy blocks the craft, so it blocks the thread. Drop, then side-shoot it.
@@ -104,13 +104,13 @@ While a thread is out: threaded rim lanes glow as a thick teal cord with a knot 
 ## 6. Enemies
 Times marked * are divided by `f`; climb speeds are multiplied by `f`. Sidesteps are not scaled.
 
-| Letter, kind | Climb d/s | Hits | Gnaw* | Points | Outline and colour |
+| Letter, kind | Climb d/s | Hits | Gnaw* | Points (net; the gun pays double) | Outline and colour |
 |---|---|---|---|---|---|
-| M Miller (moth) | 0.15 | 1 | 2.5 s | 50 | Two broad round-cornered wings, fat short body; lilac #B79CFF |
-| L Lacewing | 0.20 | 1 | 2.5 s | 100 | Long thin body, four narrow wings in an X; green #8FE36B |
-| S Silverfish | 0.19 | 1 | 1.5 s | 150 | Tapered segmented body, three tail bristles, no wings; pale blue #A9D4FF |
-| W Weevil | 0.10 | 8 | 3.5 s | 200 | Wide domed shell with a long snout, six legs; orange #FF9A3D |
-| E Earwig (LS) | 0.10 | 1 | 2.5 s | 150 | Slim body, large open pincers toward the rim; red #FF5A4D |
+| M Miller (moth) | 0.17 | 1 | 1.5 s | 50 | Two broad round-cornered wings, fat short body; lilac #B79CFF |
+| L Lacewing | 0.20 | 1 | 1.5 s | 100 | Long thin body, four narrow wings in an X; green #8FE36B |
+| S Silverfish | 0.17 | 1 | 1.0 s | 150 | Tapered segmented body, three tail bristles, no wings; pale blue #A9D4FF |
+| W Weevil | 0.10 | 5 | 2.0 s | 200 | Wide domed shell with a long snout, six legs; orange #FF9A3D |
+| E Earwig (LS) | 0.10 | 1 | 1.5 s | 150 | Slim body, large open pincers toward the rim; red #FF5A4D |
 | C Cocoon (LS) | 0.25 | 3 | none: never lands | 250 | Upright spindle hung on two threads; cream #E9DCC0 |
 
 **All kinds:** start at d = 1 and climb. At d = 0: in the craft's lane, a life is lost and the enemy is gone; elsewhere it lands (a Cocoon does neither: see its own rule). **Landed:** gnaws for its time (a wedge on the rim fills up), then the lane is a hole and the enemy is gone, no points. Landed enemies can be killed by side shots only (a net cannot reach one, as its lane cannot be threaded).
@@ -118,23 +118,23 @@ Times marked * are divided by `f`; climb speeds are multiplied by `f`. Sidesteps
 
 - **Miller:** only climbs. Counter: shoot it, or spare it for the net.
 - **Lacewing:** climbs to d = 0.5 and hovers. Three times: opens its wings and lights up 0.6 s* → spits up its lane and sidesteps one lane toward the craft (0.3 s; stays if in the craft's lane) → rests 1.0 s*. Then climbs on. If the level's number of spits is already in flight, it skips the spit and does the rest. Counter: kill it in the lighting-up, or leave the lane.
-- **Spit:** flies to the rim at `0.45 × (1 + f) / 2` d/s. At d = 0: craft's lane = a life; threaded lane = cut; otherwise it is gone.
-- **Silverfish:** when a player shot in its lane is within 0.18 d of it on the rim side and its dodge is ready, it sidesteps one lane (0.18 s) away from the craft (same lane: a random side; no lane there, or at d ≤ 0.25 a hole or landed enemy: the other side; neither: no dodge). Ready again after 0.8 s. Counter: shoot, follow, shoot; or net.
-- **Weevil:** each lane shot pushes it back 0.04 d (never past 0.95). Landed, it is not pushed. Counter: one net, or the gun for over a second.
-- **Earwig (LS):** climbs to 0.7 and waits. When a thread has been out 0.4 s and a threaded lane is within 3 lanes: opens its pincers 0.3 s, sidesteps to the nearest threaded lane (0.12 s a lane), then climbs at 0.7 d/s (not scaled) to the rim even if the thread has gone. Never called in 10 s: climbs at 0.15 × f. Counter: short threads, or bait it and drop as it sprints.
-- **Cocoon (LS):** climbs to 0.6 and hangs, pulsing faster; left hanging for 7 s* it falls at 1 d/s (not scaled). It never lands or sidesteps. Counter: 3 shots, or keep it as the heart of a big net.
+- **Spit:** flies to the rim at `0.55 × (1 + f) / 2` d/s. At d = 0: craft's lane = a life; threaded lane = cut; otherwise it is gone.
+- **Silverfish:** when a player shot in its lane is within 0.18 d of it on the rim side and its dodge is ready, it sidesteps one lane (0.18 s) away from the craft (same lane: a random side; no lane there, or at d ≤ 0.25 a hole or landed enemy: the other side; neither: no dodge). Ready again after 1.0 s. Counter: shoot, follow, shoot; or net.
+- **Weevil:** each lane shot pushes it back 0.04 d (never past 0.95). Landed, it is not pushed. Counter: one net, or the gun for over half a second.
+- **Earwig (LS):** climbs to 0.7 and waits. When a thread has been out 0.1 s and a threaded lane is within 3 lanes: opens its pincers 0.3 s, sidesteps to the nearest threaded lane (0.12 s a lane), then climbs at 0.7 d/s (not scaled) to the rim even if the thread has gone. Never called in 6 s: climbs at 0.4 × f. It waits below the net's depth. Counter: shoot it as it waits, or bait it and drop as it sprints.
+- **Cocoon (LS):** climbs to 0.5 and hangs, pulsing faster; left hanging for 7 s* it falls at 1 d/s (not scaled). It never lands or sidesteps. Counter: 3 shots, or keep it as the heart of a big net.
   - **Warning:** the spindle darkens from the top as the 7 s run; for the last 2 s* and the fall, its lane and both neighbours (a missing neighbour: none) carry a dashed mark at the rim.
   - **Shot:** only in its own lane, climbing, hanging or falling; the third hit destroys it: 250, +1 thread, no lane is eaten.
-  - **Net:** caught only if its own lane is threaded, at any depth; it counts 1 in n, and no lane is eaten.
+  - **Net:** caught only if its own lane is threaded and it is within the net's depth (it hangs inside it); it counts 1 in n, and no lane is eaten.
   - **At d = 0:** it eats those three lanes at once and is gone, no points. A landed enemy in one of them goes with the lane, no points. A threaded lane among them cuts the thread (section 5).
   - **Craft's lane:** never eaten. A craft in any of the three loses a life (`REACHED AT THE RIM`) and the other lanes are still eaten, in the same step. A craft still safe (section 7) loses nothing; the other lanes are eaten.
   - **Holes:** it falls past one; a lane already eaten stays a hole.
 
 ## 7. Lives, rim and score
-- Three lives counting the one in play; at most 6. Extra life at 20,000, 50,000, then every 50,000 (100,000, 150,000...).
-- **Rim collapse:** when holes reach half the lanes (N/2, rounded up) at the step-7 check, a life is lost.
-- **A life lost:** a step that loses a life runs no further rules, so one step never takes two. A thread that is out is lost with all its lengths. If holes are at N/2 or more, all are mended at no extra cost: the rim has collapsed. Everything stops for 0.9 s while the craft breaks up and the cause is shown beside it: `HIT BY A SHOT`, `REACHED AT THE RIM` or `THE RIM GAVE WAY`. All spits vanish; enemies stay. Then the craft is back in its lane and safe for 2.0 s (slow pulse and a dotted ring): spits pass it, an enemy reaching its lane bursts for no points and no thread, a thread is not cut in the craft's lane, and a rim collapse still counts. After the 0.9 s: game over at 0 lives, else the level end is checked.
-- Score: points above; gun kills × 1; net catches × min(n, 8) each. Example: three Millers in one net = 3 × 50 × 3 = 450; shot one by one = 150 and 3 thread.
+- Three lives counting the one in play; at most 6. Extra life at 50,000, then every 100,000 (100,000, 200,000...).
+- **Rim collapse:** when holes reach three tenths of the lanes (0.3 N, rounded up: 4 of 12, 5 of 14 and 16, 6 of 18) at the step-7 check, a life is lost.
+- **A life lost:** a step that loses a life runs no further rules, so one step never takes two. A thread that is out is lost with all its lengths. If holes are at that number or more, all are mended at no extra cost: the rim has collapsed. Everything stops for 0.9 s while the craft breaks up and the cause is shown beside it: `HIT BY A SHOT`, `REACHED AT THE RIM` or `THE RIM GAVE WAY`. All spits vanish; enemies stay. Then the craft is back in its lane and safe for 2.0 s (slow pulse and a dotted ring): spits pass it, an enemy reaching its lane bursts for no points and no thread, a thread is not cut in the craft's lane, and a rim collapse still counts. After the 0.9 s: game over at 0 lives, else the level end is checked.
+- Score: points above; gun kills × 2 (`gunScore`); net catches × min(n, 8) each. So a net of one pays half a shot, a net of two the same as shots, and from three on it pays more. Example: three Millers in one net = 3 × 50 × 3 = 450; shot one by one = 300 and 3 thread.
 - **Whole cloth:** a level ending with no hole, and in which the rim never collapsed, pays 500 + 100 × level.
 - Pops: the value rises where it was earned for 0.7 s; a net shows one "×n" and its sum in the middle of its lanes.
 
@@ -144,23 +144,23 @@ The level ends when all groups have come and no enemy is left. New level: new tu
 
 | L | f | gap s | Spits in flight | Enemies | Groups in order |
 |---|---|---|---|---|---|
-| 1 | 1.00 | 2.3 | 0 | 18: 18M | M M MMM M MM M MMM MM M MMM |
-| 2 | 1.10 | 2.2 | 2 | 25: 21M+4L | M MM L MMM M L MM MMM L MM M MMM LM MM |
-| 3 | 1.20 | 2.1 | 2 | 29: 20M+4L+5S | MM S MM L S MMM LM S MM L MMM SM MM LM S MMM |
-| 4 | 1.30 | 2.0 | 3 | 32: 22M+3L+4S+3W | MM W MMM S L MM WM MMM S LM MM W MMM L SS MM MMM |
-| 5 | 1.40 | 1.9 | 3 | 40: 26M+5L+6S+3W | MMM SS ML W MMM LL MSM MM W MMMM S LM MM WM MMM L SMS MMM |
-| 6 | 1.47 | 1.8 | 4 | 47: 29M+7L+8S+3W | MMM LM SS MWM MMM L SMS MM WL MMM SS MLM MMMM W LM SMS MMM LL MMM |
-| 7 | 1.54 | 1.7 | 4 | 52: 30M+8L+10S+4W | SMS MMM WL MM LML SS MMMM W MSM LL MMM WM SS MMM LML W MMMM S MLM MMM SS |
-| 8 | 1.61 | 1.6 | 5 | 60: 34M+9L+10S+7W | MMMM WW SMS LL MMM MSM WLW MMM SS MMMM LML MM WS MMM LL SMS WM MMMM SS MLM MMM WL |
-| 9 | 1.68 | 1.5 | 5 | 69: 40M+10L+12S+7W | MLM SSS MMM WM MMMM LL SMS WW MMM MLM SS MMMM WLM MMM SMS LL MMMM WSW MMM LML SS MMMM WM MLM |
-| 10 | 1.75 | 1.4 | 6 | 80: 44M+11L+14S+11W | MMMM LWL SSS MMM WMW MLM MMMM SS LL WW MMMM SMS MLM MMM WSW MMMM LML SSS MMMM WLW MSM LL MMMM WW SMS MMMM |
+| 1 | 1.00 | 2.2 | 0 | 18: 18M | M M MMM M MM M MMM MM M MMM |
+| 2 | 1.20 | 2.05 | 2 | 25: 21M+4L | M MM L MMM M L MM MMM L MM M MMM LM MM |
+| 3 | 1.36 | 1.95 | 2 | 29: 20M+4L+5S | MM S MM L S MMM LM S MM L MMM SM MM LM S MMM |
+| 4 | 1.50 | 1.8 | 3 | 40: 24M+4L+3S+9W | MM W MMMM S L WW WMM MMMM S LM WW MM WMM LL WSW MMM MMMM |
+| 5 | 1.66 | 1.6 | 3 | 40: 26M+5L+6S+3W | MMM SS ML W MMM LL MSM MM W MMMM S LM MM WM MMM L SMS MMM |
+| 6 | 1.80 | 1.3 | 4 | 47: 29M+7L+8S+3W | MMM LM SS MWM MMM L SMS MM WL MMM SS MLM MMMM W LM SMS MMM LL MMM |
+| 7 | 1.90 | 1.2 | 4 | 52: 30M+8L+10S+4W | SMS MMM WL MM LML SS MMMM W MSM LL MMM WM SS MMM LML W MMMM S MLM MMM SS |
+| 8 | 1.95 | 1.25 | 5 | 60: 34M+9L+10S+7W | MMMM WW SMS LL MMM MSM WLW MMM SS MMMM LML MM WS MMM LL SMS WM MMMM SS MLM MMM WL |
+| 9 | 1.98 | 1.3 | 5 | 69: 40M+10L+12S+7W | MLM SSS MMM WM MMMM LL SMS WW MMM MLM SS MMMM WLM MMM SMS LL MMMM WSW MMM LML SS MMMM WM MLM |
+| 10 | 2.00 | 1.4 | 6 | 80: 44M+11L+14S+11W | MMMM LWL SSS MMM WMW MLM MMMM SS LL WW MMMM SMS MLM MMM WSW MMMM LML SSS MMMM WLW MSM LL MMMM WW SMS MMMM |
 
 The shape of level L is row L of section 2. Level 1 only: group 1 starts 2 lanes clockwise of the craft; group 3 (MMM) starts on the craft's lane at that moment and takes the next two clockwise (so one sweep nets all three).
 
-**Level L > 10:** `k = L - 10`. Shape = row `((L-1) mod 10) + 1`; mirrored left-right (x → -x, V too, point order reversed so that the index still rises clockwise, Start = N-1-Start on an open tube, (N-2-Start) mod N on a closed one) when `floor((L-1)/10)` is odd. f = min(2.6, 1.75 + 0.06 k). gap = max(0.8, 1.4 - 0.05 k). Spits = min(8, 6 + floor(k/4)). Groups = those of level `6 + ((k-1) mod 5)`, then min(k, 10) more, taken in order and repeating from `MMM SMS WL MLM SWS`.
-**LS changes** (made last, so they hold for the levels after 10 too; enemies then: 47, 49, 56, 66, 76 on levels 6 to 10): from level 6 on, the first letter of groups 3 and 9 becomes E; from level 7 on, groups 6 and 14 become a single C. From level 11 on, V circles its place at 0.08 units once every 9 s (not with reduced flashing), widening from nothing over the level's first 2 s. Only the picture sways: the rim, the lanes and the rules do not.
+**Level L > 10:** `k = L - 10`. Shape = row `((L-1) mod 10) + 1`; mirrored left-right (x → -x, V too, point order reversed so that the index still rises clockwise, Start = N-1-Start on an open tube, (N-2-Start) mod N on a closed one) when `floor((L-1)/10)` is odd. f = min(2.8, 2 + 0.04 k). gap = max(0.75, 1.4 - 0.08 k). Spits = min(8, 6 + floor(k/4)). Groups = those of level `8 + ((k-1) mod 3)`, then min(k, 10) more, taken in order and repeating from `MMM SMS WL MLM SWS`.
+**LS changes** (made last, so they hold for the levels after 10 too; enemies then: 47, 49, 56, 66, 76 on levels 6 to 10): from level 6 on, the first letter of groups 3, 9, 13 and 17 becomes E; from level 7 on, groups 6 and 14 become a single C. From level 11 on, V circles its place at 0.08 units once every 9 s (not with reduced flashing), widening from nothing over the level's first 2 s. Only the picture sways: the rim, the lanes and the rules do not.
 
-Where the speeds come from: a rough throwaway model of these rules (no LS parts, 60 runs for each player, reflexes guessed, not people) gave a run of 2.1 / 3.0 / 4.0 minutes (worst tenth / middle / best tenth) for a slow first-timer, 9.4 / 12.3 / 14.1 for a practised player using the net, and 5.8 in the middle for the same player with the gun only.
+**Since stage 7** the speeds, gaps and lists come from simulated players (`tools/balance.mjs`, `design/balance.md`, with every reason). Before that: a rough throwaway model of these rules (no LS parts, 60 runs for each player, reflexes guessed, not people) gave a run of 2.1 / 3.0 / 4.0 minutes (worst tenth / middle / best tenth) for a slow first-timer, 9.4 / 12.3 / 14.1 for a practised player using the net, and 5.8 in the middle for the same player with the gun only.
 
 ## 9. Screens
 Flow: Title → Play → (level change → Play)... → Game over → Play. Pause from Play and from the level change.
@@ -173,7 +173,7 @@ Flow: Title → Play → (level change → Play)... → Game over → Play. Paus
 | Pause | PAUSED, RESUME, RESTART, SOUND, MUSIC, FLASHING; the game dimmed behind | P, Esc or RESUME → back, play goes on after 0.5 s; R or RESTART → new run |
 | Game over | GAME OVER, SCORE, how far short of BEST (or `NEW BEST, +n`), LEVEL, BIGGEST NET ×n, how the run ended and one line on what helps against it (no net yet: how to drop one), `PRESS R TO PLAY AGAIN` (mouse mode) and a button | R, Enter or the button → new run on level 1, no title. All input is ignored for the first 0.6 s; Space and clicks elsewhere do nothing, as the player may still be firing |
 
-- Prompts, one at a time, never over the tube: to its left, one word a line, where the plate fits between the window's side and the tube; otherwise above the rim, under the HUD. In level 1: `MOVE` until the craft has moved 3 lanes → `HOLD TO FIRE` until the first gun kill → from the first group of 3 or more, and only with 3 or more thread: `HOLD, SWEEP, LET GO`, until a net catches something. An arrow along the rim goes with each: ivory from the craft to the lane of the enemy nearest the rim (none when it stands there); for the net, teal over the up to 3 lanes whose sweep catches most, clockwise on a tie, and the ivory one when nothing is in reach. Each has the button for the device drawn with it (mouse: left / right button; keys: SPACE / X; touch: a thumb; the first reads `DRAG`, the third `TAP, SWEEP, LIFT`). A prompt not finished comes back in the next level; one finished stays away until the page is reloaded.
+- Prompts, one at a time, never over the tube: to its left, one word a line, where the plate fits between the window's side and the tube; otherwise above the rim, under the HUD. In level 1: `MOVE` until the craft has moved 3 lanes → `HOLD TO FIRE` until the first gun kill → from the first group of 3 or more, and only with 3 or more thread: `HOLD, SWEEP, LET GO`, until a net catches something (`LET THEM CLIMB` while no enemy is within the net's reach yet). An arrow along the rim goes with each: ivory from the craft to the lane of the enemy nearest the rim (none when it stands there); for the net, teal over the up to 3 lanes whose sweep would catch most within the net's depth and 0.05 more, clockwise on a tie, and the ivory one when nothing is in reach. Each has the button for the device drawn with it (mouse: left / right button; keys: SPACE / X; touch: a thumb; the first reads `DRAG`, the third `TAP, SWEEP, LIFT`). A prompt not finished comes back in the next level; one finished stays away until the page is reloaded.
 - Saved between visits under `hollow-loom.v1`: best score, sound on/off, music on/off, flashing. If saving is refused the game runs without it. Best is written at game over and on restart from Pause.
 - Text: system sans-serif, at least 0.026 × min(W, H) and never under 14 px; off-white #F4EFE2.
 
@@ -215,7 +215,7 @@ Sound: Web Audio only, started by the first key or click; master 0.5, at most 12
 
 ## 11. Sharpest risks to fun
 1. **The net feels like homework, the gun is enough.** First change: gun score to half for M; then thread at level start from 4 to 6.
-2. **The net is always right, the gun is only refuelling.** First change: cap of ×8 down to ×5; then the net falls only to d = 0.7, sparing what is deeper.
+2. **The net is always right, the gun is only refuelling.** Done in stage 7: the cap changed nothing (catches are rarely over 4), the depth did, at 0.55; the gun pays double.
 3. **With the gun dead, a thread out feels helpless.** First change: a cut gives back half the thread; then the gun works at half rate while a thread is out.
 4. **Two buttons and a rim are too much for a first-timer.** First change: level 1 repeats the MMM group from the craft's lane until the first net is dropped; then level 2 loses its lacewings.
 5. **Deaths by an enemy climbing into the craft's own lane feel cheap.** First change: the chevrons start at d = 0.3 with a tick sound; then the enemy lands beside the craft and only blocks it, in levels 1 to 3.
