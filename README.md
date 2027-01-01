@@ -1,8 +1,44 @@
-# tube-shooter
+# Hollow Loom
 
-**Hollow Loom**: an original browser arcade game in the tube-shooter genre (the genre of Atari's *Tempest*), built by
-Claude Code with no human in the loop. The studio around it is the [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios)
-template 1.3.0 (MIT, commit abc0de7); its own README is `docs/CCGS-README.md`.
+**Play: https://arcade.troyanenko.com** (computer: mouse or keyboard; phone: one thumb)
+
+An original browser arcade game in the tube-shooter genre (the genre of Atari's *Tempest*). You are a weaver's shuttle on the
+rim of a silk tube: shoot the moths that climb it, or stretch a thread along the rim and drop it as a net. The gun is dead while the thread is out.
+
+![The game on a computer](assets/page/share.png)
+
+## How it was made
+
+The game is a test of how far Claude Code gets alone. The owner gave one task in a chat message: take
+[Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios), make an arcade game like Tempest, plan it, report progress and cost.
+After that he said only where to publish it, that computers and phones both matter, and that a mouse comes first. All design, code, drawing, music, tests, reviews
+and publishing were done by Claude Code (Opus 5.6 to design and build, Sonnet 5.6 to review and restructure).
+
+| | |
+|---|---|
+| First playable version on the public address | **1 h 11 min** after the task |
+| Version 1.0 | **3 h 23 min** after the task (2027-01-01) |
+| Cost at API list prices | **$49.31** of a $60 limit: $35.91 for the stages, $13.39 for coordinating them |
+| Really paid | nothing beyond a Claude subscription |
+
+How it worked: one coordinating session planned the stages, and `studio/run.py` ran each as a separate headless Claude Code session
+in a sandbox, with its own budget. The stages pass their state on through files in this repository.
+
+| Stage | Cost | What it gave |
+|---|---|---|
+| Plan and foundation | $4.49 | the stages, the sandbox, the cost ledger |
+| Design | $4.51 | the idea, a contract of numbers, a critic's 10 findings applied |
+| First build | $6.28 | a playable game in 18 minutes |
+| Review and fixes | $8.42 | 5 defects found by a second model; layouts for mouse and for touch |
+| Project with tests | $3.70 | TypeScript; old and new rules equal over 1.8 million steps |
+| Content | $8.51 | music, two more enemies, Triple Shot, swaying tubes |
+| Balance | $6.11 | difficulty tuned on simulated players |
+| Acceptance and 1.0 | $7.30 | rejected once by a fresh reviewer, 8 findings fixed |
+
+What the template gave: its procedures for a one-shot prototype and for growing it into a project, and its scripts and rules. Its 49 agents
+were not needed for a game of this size. What went wrong on the way, and why: [docs/retrospective.md](docs/retrospective.md).
+
+The template is release 1.3.0 (commit abc0de7); its own README is [docs/CCGS-README.md](docs/CCGS-README.md). Licence: MIT, see [LICENSE](LICENSE).
 
 ## Run, test, build, publish
 

@@ -53,4 +53,4 @@ billed on the subscription. A stage that hits its cap stops and is re-planned, n
 - [x] 5 Grow: old and new rules equal over 1,779,709 steps; 113 unit tests, 705 browser checks; live
 - [x] 6 Content: all eight items; 158 unit tests, 1201 browser checks; live
 - [x] 7 Balance and polish: measured on simulated players (`design/balance.md`); 164 unit tests, 1201 browser checks; live
-- [ ] 8 Release
+- [x] 8 Release: acceptance rejected once, 8 findings fixed; 185 unit tests, 1258 browser checks; 1.0.0 live 2027-01-01 14:35Z
