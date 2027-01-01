@@ -33,3 +33,7 @@ modes:
 
 updates:
   check: false
+
+engine:
+  name: "Web"
+  version: "8.3.4"

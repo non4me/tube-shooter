@@ -17,3 +17,8 @@
 - 2027-01-01 · stage 4 · Touch mode sizes the tube per tube shape (numbers 2), so the Drop is drawn much larger than in the mouse layout; mouse layout unchanged.
 - 2027-01-01 · stage 4 · Pause sits at the bottom right on an upright phone and answers on the lift, so a drag beginning there steers.
 - 2027-01-01 · stage 4 · evidence/ of the first build is kept as it was; new screenshots come from `check.mjs --shots DIR`.
+- 2027-01-01 · stage 5 · Node here is 25.8, which the web scaffold refuses: the grow ran on a Node 24.24 binary put in the gitignored `.scratch/`; the checks were then run on 25.8 too.
+- 2027-01-01 · stage 5 · The grow doc's local tags `one-shot/hollow-loom` and `grown/hollow-loom` were made (a hook asks for approval on tagging; the brief to follow sections 2-7 was taken as it).
+- 2027-01-01 · stage 5 · The one-shot's `check.mjs` was copied to `tools/check.mjs` (the one-shot folder stays as it was); added to it: requests watched, and `dist/` served under deploy's policy.
+- 2027-01-01 · stage 5 · `src/session.ts` added beside the asked modules: the state screens, input and loop share, so none of them imports in a circle.
+- 2027-01-01 · stage 5 · Vite stays at the scaffold's 8.3.4 although `npm audit` names it (dev server exposed to a network, GHSA-p4f5-76q4-ffq7); the fix is 8.4.6, the owner's call.

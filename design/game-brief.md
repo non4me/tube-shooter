@@ -52,13 +52,13 @@ A first run lasts 2 to 4 minutes and a practised one 10 to 15, because speed, gr
 
 ## Features
 First build: a complete small game.
-- [ ] The craft moves lane by lane and at once, by mouse, keyboard or one thumb, and its gun fires down its lane (numbers 3, 4)
-- [ ] The net: pin, stretch, drop, the ×n catch, thread earned by gun kills, cut by whatever reaches it, mends holes (numbers 5)
-- [ ] 4 enemy kinds, each attacking differently: miller, lacewing, silverfish, weevil (numbers 6)
-- [ ] Ten levels on ten tube shapes, then an endless rule that keeps getting harder (numbers 2, 8)
-- [ ] Three lives, extra lives at scores, score pops, and a best score kept between visits (numbers 7)
-- [ ] Title, play, level change by a sideways cloth wipe, pause and game over, with restart on one key (numbers 9)
-- [ ] Synthesised sound for every event, mute, and a reduced-flash setting (numbers 9, 10)
+- [x] The craft moves lane by lane and at once, by mouse, keyboard or one thumb, and its gun fires down its lane (numbers 3, 4)
+- [x] The net: pin, stretch, drop, the ×n catch, thread earned by gun kills, cut by whatever reaches it, mends holes (numbers 5)
+- [x] 4 enemy kinds, each attacking differently: miller, lacewing, silverfish, weevil (numbers 6)
+- [x] Ten levels on ten tube shapes, then an endless rule that keeps getting harder (numbers 2, 8)
+- [x] Three lives, extra lives at scores, score pops, and a best score kept between visits (numbers 7)
+- [x] Title, play, level change by a sideways cloth wipe, pause and game over, with restart on one key (numbers 9)
+- [x] Synthesised sound for every event, mute, and a reduced-flash setting (numbers 9, 10)
 
 ## Features, later stage
 - [ ] Earwig: waits deep in the tube and sprints to cut a thread left out too long (numbers 6)

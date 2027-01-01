@@ -1,9 +1,32 @@
 # tube-shooter
 
-An original browser arcade game in the tube-shooter genre (the genre of Atari's *Tempest*), built by Claude Code
-with no human in the loop. The studio around it is the [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios)
+**Hollow Loom**: an original browser arcade game in the tube-shooter genre (the genre of Atari's *Tempest*), built by
+Claude Code with no human in the loop. The studio around it is the [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios)
 template 1.3.0 (MIT, commit abc0de7); its own README is `docs/CCGS-README.md`.
 
-- `PLAN.md`: stages, weights, done-conditions, state.
-- `studio/run.py`: runs a stage in a separate headless session, keeps the cost ledger (`studio/ledger.jsonl`).
-- `python3 studio/run.py report`: cost per stage.
+## Run, test, build, publish
+
+Needs Node.js 22.12+ or 24 (what the web tools declare; 25.8 has passed the same checks). First: `npm ci`.
+
+| What | Command |
+|---|---|
+| Play while changing it (dev server, tweak panel on the backquote key or `?tune`) | `npm run dev` |
+| Rules under test, then the build in a browser (Vitest, Playwright) | `npm test` (quick boot test: `npm run smoke`) |
+| The built game in a headless browser: every screen, device kind, and the server's policy | `npm run check` |
+| Same play as the one-shot: rules step by step, then page input and pixels (about 4 minutes) | `npm run check:same` |
+| Folder for a web server, `dist/` (allows no connections: `connect-src 'none'`) | `npm run build` |
+| One HTML file that opens with a double click, `dist-single/index.html` | `npm run build:single` |
+| Publish (the owner's step: any folder with an `index.html`) | `deploy/publish.sh dist` |
+
+`npm run check` needs a Chromium headless shell: `studio/chrome.sh` finds Playwright's under
+`PLAYWRIGHT_BROWSERS_PATH`; anywhere else set `PAGE_SHOT_BROWSER` to a Chrome or Chromium binary.
+
+## Where things are
+
+- `src/game/`: the rules and their types (no browser in them). `src/look/`: the picture. `src/sound.ts`, `src/input.ts`,
+  `src/screens.ts`, `src/main.ts` (loop and page), `src/session.ts` (what screens, input and loop share), `src/config.ts`.
+- `data/`: every number (`config.json`) and list (`tables.json`: tubes, enemy kinds, levels); notes in `config-notes.md`.
+- `design/game-brief.md`, `design/numbers.md`: the design record and the numbers the unit tests pin.
+- `prototypes/hollow-loom/`: the first build, kept untouched to compare against.
+- `PLAN.md`: stages and state. `studio/run.py`: runs a stage headless and keeps the cost ledger
+  (`python3 studio/run.py report`: cost per stage).

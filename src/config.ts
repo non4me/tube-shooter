@@ -8,4 +8,4 @@ import type { Tables, Tune, TuneKey } from './game/types';
 export const CONFIG = data;
 export const TABLES = tables as unknown as Tables;
 export const tune: Tune = new Proxy({} as Tune, { get: (_, k) => CONFIG[k as TuneKey].value });
-if (import.meta.env.DEV) void import('./dev/tune');
+if (import.meta.env.DEV) await import('./dev/tune');

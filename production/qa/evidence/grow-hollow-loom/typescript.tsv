@@ -1,5 +1,5 @@
 browser	/Users/vt/Projects/tube-shooter/studio/chrome.sh
-time	2027-01-01 13:42:08
+time	2027-01-01 14:00:24
 render	cheap
 ua	HeadlessChrome/145.0.7632.6
 scene	0	title
@@ -145,9 +145,9 @@ digits	log	800 19.2053px system-ui, -apple-system, "Segoe UI", Roboto, sans-seri
 loop	log	none	no loop() step was marked
 first	log	none	no state.beat
 pressure	none	the game set no number state.margin in play
-steptime	3600	0.020	1.400
-frametime	60	1.5	14.4	1980	0	0
-done	3600	play	stop	60.0	1153
+steptime	3600	0.023	1.700
+frametime	60	1.9	16.2	1980	0	0
+done	3600	play	stop	60.0	1206
 measured	1280x720
 text	play	canvas	469,388,491,402	25.1	12.20	inside	50
 text	play	canvas	18,15,83,29	25.1	9.82	inside	SCORE
