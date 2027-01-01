@@ -1,5 +1,5 @@
 // The browser check of the built game: npm run check (which builds first), or
-// node tools/check.mjs [--shots DIR] [--page other/index.html] [--only computer|laptop|phone|oddPhone]
+// node tools/check.mjs [--shots DIR] [--page other/index.html] [--only computer|laptop|phone|oddPhone] [--job firstMinute]
 // Needs Node and a Chromium headless shell (studio/chrome.sh, or PAGE_SHOT_BROWSER). It opens the single file
 // (dist-single/index.html) by file:// over the DevTools protocol (a pipe, no port), sends real input events, then
 // serves the folder build (dist/) on 127.0.0.1 under deploy/default.conf's own policy. It ends with code 1 when
@@ -13,6 +13,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
+import { makeObedient, REACTION } from './obedient.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const option = name => { const i = process.argv.indexOf(name); return i > 0 ? resolve(process.argv[i + 1]) : ''; };
@@ -165,9 +166,9 @@ async function screens(browser, size, insets) {
   ok(await p.run('game.scene') === 'play', `${where}: a ${touch ? 'tap' : 'click'} on the title does not start the game`);
   await calm(p); await sleep(200); await fills(p, where + ' play'); await inside('play');
   ok(await p.run('game.music.running'), `${where}: no music in play`);
-  await p.run('G.trioSeen = true; learned.fire = true; learned.net = false; 0'); await words(p, where + ' play with a prompt');
+  await p.run('G.trioSeen = true; learned.fire = true; learned.net = false; G.thread = null; 0'); await words(p, where + ' play with a prompt');
   for (const L of [1, 2, 3, 6, 8, 9]) { // no tube of another shape under the prompt or the HUD
-    const hit = await p.run(`(() => { const keep = G, seed = 3; G = rules.create(seed); if (${L} > 1) rules.loadLevel(G, ${L}); look.setTube(G); G.trioSeen = true; let plate = null; const was = look.plate; look.plate = (x, y, w, h, a) => { plate = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; was(x, y, w, h, a); }; drawFrame(1); look.plate = was;
+    const hit = await p.run(`(() => { const keep = G, seed = 3; G = rules.create(seed); if (${L} > 1) rules.loadLevel(G, ${L}); look.setTube(G); G.trioSeen = true; G.levelT = -1e9; for (const k of [0, 1, 2]) G.enemies.push({ id: 800 + k, kind: 'M', lane: G.craft.lane + k, d: 0.5, pd: 0.5, hp: 1, landed: false, slideT: 0, slideFor: 1, slideDir: 0, phase: '', phaseT: 0, phaseFor: 1, round: 0, readyT: 0, gnawT: 0, gnawFor: 1 }); let plate = null; const was = look.plate; look.plate = (x, y, w, h, a) => { plate = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; was(x, y, w, h, a); }; drawFrame(1); look.plate = was;
       const under = plate && G.tube.pts.some((q, i) => [0, 0.1, 0.3, 1].some(d => { const s = look.edge(i, d); return s[0] > plate[0] && s[0] < plate[2] && s[1] > plate[1] && s[1] < plate[3]; })); const box = look.tubeBox(), cut = Math.min(box.x0, box.y0, look.W - box.x1, look.H - box.y1) < -look.U * 0.06; G = keep; look.setTube(G); return !plate ? 'no prompt' : under ? 'the prompt covers the tube' : cut ? 'the tube is cut off' : ''; })()`);
     ok(!hit, `${where} level ${L}: ${hit}`);
   }
@@ -201,7 +202,7 @@ async function screens(browser, size, insets) {
   await p.until('game.scene === "over" && sceneT > 0.7', where + ' game over'); ok(!await p.run('game.music.running'), `${where}: music after the game is over`);
   for (const [cause, killer, biggest, score, best] of [['HIT BY A SHOT', '', 8, 100, 1234567], ['THE RIM GAVE WAY', '', 0, 100, 1234567], ['REACHED AT THE RIM', 'E', 2, 1234567, 1234567], ['REACHED AT THE RIM', 'C', 3, 5, 1234567]]) { // every ending fits
     const t = await p.run(`(() => { const k = [G.cause, G.killer, G.biggest, G.score, game.kept.best, game.app.newBest]; Object.assign(G, { cause: '${cause}', killer: '${killer}', biggest: ${biggest}, score: ${score} }); game.kept.best = ${best}; game.app.newBest = false; window.backTo = k; })()`).then(() => words(p, `${where} game over by ${killer || cause}`));
-    ok(/LEVEL 12/.test(t) && (biggest ? t.includes('BIGGEST NET \u00d7' + biggest) : /NO NET/.test(t) && /Try a net/.test(t)) && t.includes(score === best ? 'LEVEL WITH YOUR BEST' : `${best - score} SHORT OF YOUR BEST`), `${where}: the game over screen leaves something out: ${t}`);
+    ok(/LEVEL 12/.test(t) && (biggest ? t.includes('BIGGEST NET \u00d7' + biggest) : /NOTHING NETTED/.test(t) && /Try a net/.test(t) && /nine times as much/.test(t)) && t.includes(score === best ? 'EQUAL TO YOUR BEST' : `${best - score} BELOW YOUR BEST`), `${where}: the game over screen leaves something out: ${t}`);
     await p.run('[G.cause, G.killer, G.biggest, G.score, game.kept.best, game.app.newBest] = backTo; 0');
   }
   await words(p, where + ' game over'); await inside('game over'); await shot(p, name + '-over');
@@ -231,6 +232,68 @@ async function mouseAndKeys(browser) {
   await p.run('game.events.length = 0'); await p.mouse('mousePressed', ...far, 'left', 1); await sleep(250); await p.mouse('mouseReleased', ...far, 'left'); ok(await shots() > 0, `${where}: the left button does not fire`);
   await p.press('KeyP'); await settle(); ok(await p.run('game.scene') === 'pause', `${where}: P does not pause`); await p.press('Escape'); await settle(); ok(await p.run('game.scene') === 'play', `${where}: Esc does not resume`);
   ok(!p.errors.length, `${where}: the page logs an error: ${p.errors[0]}`); await p.close();
+}
+
+/** Runs in the page (?manual=1): level 1 played by tools/obedient.mjs, who reads the words of the prompt and the head of the arrow off the picture and answers with real event objects. */
+function newcomer(device, stray, makeObedient) {
+  const look = game.look, ctx = look.ctx, canvas = ctx.canvas, see = makeObedient(device, stray), HEAD = 0.1; // an arrow's points lie at this depth, the last is its head
+  let plate = null, said = [], head = null, drawing = false, at = [1, 1], held = false, firing = false, id = 1, thumb = null, next = 0;
+  const wasPlate = look.plate, wasMiddle = look.middle, wasText = ctx.fillText;
+  look.plate = (...a) => { plate = a; wasPlate(...a); }; look.middle = (lane, d) => { if (drawing && d === HEAD && plate) head = (lane + game.state.tube.n) % game.state.tube.n; return wasMiddle(lane, d); };
+  ctx.fillText = function (s, x, y) { if (drawing && plate) { const p = this.getTransform().transformPoint(new DOMPoint(x, y)), px = p.x / look.R, py = p.y / look.R; if (Math.abs(px - plate[0]) <= plate[2] / 2 && Math.abs(py - plate[1]) <= plate[3] / 2) said.push(s); } return wasText.apply(this, arguments); };
+  const clock = () => 5000 + game.app.now * 1000, send = (target, e) => { Object.defineProperty(e, 'timeStamp', { value: clock() }); target.dispatchEvent(e); };
+  const mouse = (type, button = 0) => send(canvas, new MouseEvent(type, { clientX: at[0], clientY: at[1], button, bubbles: true, cancelable: true }));
+  const key = (type, code) => send(window, new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
+  const finger = type => { const t = new Touch({ identifier: id, target: canvas, clientX: thumb[0], clientY: thumb[1] }); send(canvas, new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true })); };
+  const way = to => { const n = game.state.tube.n, d = ((to - game.state.craft.lane) % n + n) % n; return d ? d * 2 > n ? -1 : 1 : 0; }, asked = [];
+  const toward = s => { const t = game.state.tube.tangents[game.state.craft.lane]; return [t[0] * s, t[1] * s]; };
+  const middle = [innerWidth / 2, innerHeight * 0.4]; // start, as the title says
+  if (device === 'mouse') { at = middle; mouse('mousedown'); mouse('mouseup'); } else if (device === 'keys') { key('keydown', 'Enter'); key('keyup', 'Enter'); } else { thumb = middle; finger('touchstart'); finger('touchend'); thumb = null; }
+  let i = 0, view = { text: '', to: null }, down = '';
+  for (; i < 7200 && game.scene === 'play' && game.state.level === 1 && game.state.lives === 3; i++) {
+    if (i % 4 === 0) { plate = null; said = []; head = null; drawing = true; game.draw(1); drawing = false; const text = said.filter(s => !/^(ARROWS|SPACE|X)$/.test(s)).join(' '); view = { text, to: head }; if (text && asked[asked.length - 1] !== text) asked.push(text); }
+    const act = see(i, { ...view, lane: game.state.craft.lane }), dir = act.to === null ? 0 : way(act.to);
+    if (device === 'mouse') {
+      if (act.to !== null) { const p = wasMiddle(act.to, 0); if (p[0] !== at[0] || p[1] !== at[1]) { at = [...p]; mouse('mousemove'); } }
+      for (const n of act.net) mouse(n === 'down' ? 'mousedown' : 'mouseup', 2); if (act.fire !== firing) { firing = act.fire; mouse(firing ? 'mousedown' : 'mouseup'); }
+    } else if (device === 'keys') {
+      if (down && i >= next - 4) { key('keyup', down); down = ''; } // an arrow key tapped once a lane, the one that looks that way
+      if (dir && i >= next) { const t = toward(dir); down = Math.abs(t[0]) >= Math.abs(t[1]) ? t[0] > 0 ? 'ArrowRight' : 'ArrowLeft' : t[1] > 0 ? 'ArrowDown' : 'ArrowUp'; key('keydown', down); next = i + 8; }
+      for (const n of act.net) key(n === 'down' ? 'keydown' : 'keyup', 'KeyX'); if (act.fire !== firing) { firing = act.fire; key(firing ? 'keydown' : 'keyup', 'Space'); }
+    } else {
+      if (!act.down && thumb && held === false) { finger('touchend'); thumb = null; id++; }
+      if (act.net.includes('tap')) held = i; if (held !== false) { if (held === i) { thumb = [innerWidth / 2, innerHeight * 0.8]; finger('touchstart'); } else if (i - held === 3) { finger('touchend'); thumb = null; id++; held = false; } }
+      else if (act.down) { if (!thumb) { thumb = [innerWidth / 2, innerHeight * 0.75]; finger('touchstart'); } if (dir && i >= next) { const t = toward(dir), lane = Math.max(16, Math.min(26, 0.055 * Math.min(innerWidth, innerHeight))) * 1.02; thumb = [thumb[0] + t[0] * lane, thumb[1] + t[1] * lane]; finger('touchmove'); next = i + 5; } }
+    }
+    game.step(1, false);
+  }
+  delete ctx.fillText; look.plate = wasPlate; look.middle = wasMiddle;
+  return { level: game.state.level, lives: game.state.lives, score: game.state.score, cause: game.state.cause, net: game.learned.net, at: (i / 60).toFixed(1), asked };
+}
+/** Who does what the prompts say, 0.6 s late, and nothing else, loses no life on level 1; nor after one net press by mistake. */
+async function firstMinute(browser) {
+  const devices = DEVICES[browser.kind].touch ? ['touch'] : ['mouse', 'keys'], size = DEVICES[browser.kind].touch ? [390, 844, 1] : [1280, 720, 1];
+  for (const device of devices) for (const [seed, stray] of [[5, -1], [8, -1], [1, -1], [3, 40], [8, 500], [12, 1100]]) {
+    const where = `first minute by ${device}, seed ${seed}${stray < 0 ? '' : `, a stray net press at step ${stray}`}`, p = await open(browser, size, `?manual=1&seed=${seed}`);
+    const r = await p.run(`(${newcomer})('${device}', ${stray}, (() => { const REACTION = ${REACTION}; return ${makeObedient}; })())`), said = r.asked.join(' > ');
+    ok(r.level === 2 && r.lives === 3, `${where}: a life is lost at ${r.at} s, ${r.cause}; the prompts: ${said}`);
+    if (stray < 0) ok(r.net, `${where}: no net is learnt; the prompts: ${said}`); if (stray === 40) ok(/(PRESS|TAP) AGAIN TO DROP/.test(said), `${where}: nobody tells of the thread; the prompts: ${said}`);
+    ok(!p.errors.length, `${where}: the page logs an error: ${p.errors[0]}`); await p.close();
+  }
+}
+
+/** Less flashing: the system's wish counts until the player uses the switch, whatever else was saved; the end and the pause tell everything in words a stranger knows. */
+async function wishes(browser) {
+  const p = await open(browser, [1280, 720, 1]), motion = value => p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] }), again = async () => { await p.send('Page.reload'); await sleep(300); await p.until('typeof window.game?.step === "function"'); return p.run('game.settings.reduced'); };
+  await motion('no-preference'); ok(await again() === false, 'wishes: less flashing though nobody asked'); await p.press('KeyM'); await p.press('KeyM'); await settle();
+  await motion('reduce'); ok(await again() === true, "wishes: the system's reduced motion is ignored once the sound was switched"); await p.press('KeyF'); await settle(); ok(await again() === false, "wishes: the player's own switch is forgotten");
+  await motion('no-preference'); await p.press('KeyF'); await settle(); ok(await again() === true, "wishes: the player's own switch is forgotten (less)");
+  await p.run(`localStorage.setItem('hollow-loom.v1', '{"best":7,"sound":true,"music":true,"reduced":false}')`); await motion('reduce'); ok(await again() === true && await p.run('game.kept.best') === 7, 'wishes: a save from before 1.0.0 hides the system\'s wish, or its best score is lost');
+  await p.close();
+  const q = await open(browser, [1280, 720, 1], '?manual=1&seed=3'), said = code => q.run(`(() => { const c = game.look.ctx, list = [], was = c.fillText; c.fillText = function (s) { list.push(s); return was.apply(this, arguments); }; ${code}; game.draw(1); delete c.fillText; return list.join(' | '); })()`);
+  const pause = await said("game.press('Enter'); game.step(5); game.press('KeyP')"); ok(/P: resume/.test(pause) && /R: restart/.test(pause) && /M: sound/.test(pause) && /N: music/.test(pause) && /F: flashing/.test(pause), `pause: a key is not listed: ${pause}`);
+  const caught = await said("game.press('KeyP'); game.step(40); G.safeT = 0; G.enemies.push({ id: 900, kind: 'M', lane: G.craft.lane, d: 0.001, pd: 0.001, hp: 1, landed: false, slideT: 0, slideFor: 1, slideDir: 0, phase: '', phaseT: 0, phaseFor: 1, round: 0, readyT: 0, gnawT: 0, gnawFor: 1 }); game.step(10)"); ok(/CAUGHT AT THE RIM/.test(caught), `a life lost: ${caught}`);
+  const clear = await said('game.step(60); G.enemies = []; G.pending = []; G.nextGroup = G.spec.groups.length; game.step(5)'); ok(/RIM UNBROKEN \+600/.test(clear), `level end: ${clear}`); const none = await said("game.start(5); G.lives = 1; G.cause = 'REACHED AT THE RIM'; G.killer = 'M'; game.kept.best = 0; game.app.newBest = false; game.app.scene = 'over'"); ok(/NO POINTS YET/.test(none) && /A moth reached you/.test(none), `game over without a point: ${none}`); await q.close();
 }
 
 async function thumb(browser) {
@@ -305,13 +368,14 @@ async function main() {
   const notch = [{ top: 59, right: 0, bottom: 34, left: 0 }, { top: 0, right: 59, bottom: 21, left: 59 }];
   const sizes = (kind, list) => list.map(([s, pad]) => [kind, b => screens(b, s, pad)]);
   const jobs = [ // each in a browser of its own, a few at a time, the largest windows first
-    ...sizes('computer', [[[1920, 1080, 3]]]), ['phone', async b => { await thumb(b); await corrections(b); }], ['laptop', async b => { await mouseAndKeys(b); await touchFirst(b); }], ['computer', mouseAndKeys],
+    ...sizes('computer', [[[1920, 1080, 3]]]), ['phone', async b => { await thumb(b); await corrections(b); }], ['laptop', async b => { await mouseAndKeys(b); await touchFirst(b); }], ['computer', mouseAndKeys], ['computer', firstMinute], ['phone', firstMinute], ['computer', wishes],
     ...sizes('laptop', [[[1366, 768, 3]], [[1366, 768, 2]]]), ...sizes('phone', [[[820, 1180, 2]], [[1180, 820, 2]], [[844, 390, 3]], [[390, 844, 3]], [[393, 852, 3], notch[0]], [[852, 393, 3], notch[1]]]),
     ...sizes('computer', [[[1280, 720, 1]], [[1280, 720, 2]], [[1920, 1080, 1]], [[320, 568, 1]], [[390, 844, 1]], [[844, 390, 1]], [[820, 1180, 2]]]), ...sizes('laptop', [[[1366, 768, 1]]]),
     ...sizes('phone', [[[390, 844, 1]], [[390, 844, 2]], [[844, 390, 1]], [[320, 568, 2]]]), ['computer', served], ['oddPhone', oddFirst],
   ];
   const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : '';
-  const queue = jobs.filter(j => !only || j[0] === only);
+  const job = process.argv.includes('--job') ? process.argv[process.argv.indexOf('--job') + 1] : ''; // one check by its name: firstMinute, wishes, served, ...
+  const queue = jobs.filter(j => (!only || j[0] === only) && (!job || j[1].name === job));
   await Promise.all(Array.from({ length: Math.min(8, Math.max(2, availableParallelism() - 2)) }, async () => { for (let next; (next = queue.shift());) {
     const [kind, job] = next; let b; try { b = await launch(kind); await job(b); } catch (e) { failed.push(e.message); console.log(`FAIL  ${kind}: ${e.stack}`); } finally { if (b) await b.close(); }
   } }));

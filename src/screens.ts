@@ -3,7 +3,7 @@
 import { TABLES, tune } from './config';
 import { Geo } from './game/geo';
 import type { Enemy, Point } from './game/types';
-import { sweep, toEnemy, type Arrow } from './guide';
+import { prompt, type Arrow } from './guide';
 import { seedFrom } from './hook';
 import { freshRun, holdNet, mouse, pressAgain } from './input';
 import { app, buttonAt, canvas, kept, look, music, rules, save, settings, sound } from './session';
@@ -130,22 +130,11 @@ function icon(what: string, x: number, y: number, s: number, side: string) { // 
   }
   ctx.restore();
 }
-function promptNow() {
-  const G = app.G, learned = app.learned;
-  if (G.mode !== 'play') return null;
-  if (learned.move < tune.promptMoves) return 'move';
-  if (!learned.fire) return 'fire';
-  if (!learned.net && G.trioSeen && G.spool + rules.laid(G) >= tune.promptThread) return 'net';
-  return null;
-}
 /** The prompt stands where nothing plays: beside the tube, or above it when the window is too narrow (numbers 9). */
 function drawPrompt() {
-  const G = app.G, what = promptNow(); if (!what) return;
-  const early = what === 'net' && !G.thread && G.enemies.length > 0 && !G.enemies.some(e => !e.landed && e.d <= tune.netDepth + tune.promptLead); // no net reaches them yet
-  const s = size(1.25), side = what === 'move' ? '' : what === 'fire' ? 'left' : 'right', box = look.tubeBox(), P = look.pad;
-  const words = what === 'move' ? [app.device === 'touch' ? 'DRAG' : 'MOVE'] : what === 'fire' ? ['HOLD', 'TO FIRE'] : early ? ['LET THEM', 'CLIMB'] : app.device === 'touch' ? ['TAP,', 'SWEEP,', 'LIFT'] : ['HOLD,', 'SWEEP,', 'LET GO'];
-  const name = app.device === 'mouse' ? 'mouse' : app.device === 'touch' ? 'thumb' : what === 'move' ? 'ARROWS' : what === 'fire' ? 'SPACE' : 'X';
-  const at = what !== 'net' ? 0 : !G.thread ? early ? -1 : 0 : rules.laid(G) < 3 ? 1 : 2, ink = (k: number) => what === 'net' && k === at ? INK.thread : INK.text;
+  const p = prompt(app.G, app.learned, app.device, tune); if (!p) return;
+  const { ask, words } = p, s = size(1.25), side = ask === 'move' ? '' : ask === 'fire' ? 'left' : 'right', box = look.tubeBox(), P = look.pad;
+  const name = app.device === 'mouse' ? 'mouse' : app.device === 'touch' ? 'thumb' : ask === 'move' ? 'ARROWS' : ask === 'fire' ? 'SPACE' : 'X', ink = (k: number) => k === p.at ? INK.thread : INK.text;
   const tall = s * 2.1, wide = name === 'mouse' || name === 'thumb' ? tall * (side ? 0.8 : 1.5) : Math.max(tall * 0.8, name.length * tall * 0.34 + tall * 0.4);
   const column = Math.max(wide, s * 4.9) + s * 1.2, h = tall + words.length * s * 1.4 + s * 1.2;
   if (box.x0 - P.left - 12 >= column) { // beside it, one word a line
@@ -156,7 +145,7 @@ function drawPrompt() {
     look.plate(look.W / 2, y, w, s * 2.6, 0.66); icon(name, look.W / 2 - w / 2 + s * 0.6 + wide / 2, y, tall, side); let px = look.W / 2 - w / 2 + wide + s * 1.2;
     words.forEach((t, k) => { px += text(t, px, y + 1, s, ink(k), 'left', 800) + gap; });
   }
-  const net = what === 'net' ? sweep(G, Math.min(tune.promptThread, G.spool + rules.laid(G)), tune.netDepth + tune.promptLead) : null, way = net || (G.thread ? null : toEnemy(G)); if (way) drawArrow(way, net ? INK.thread : INK.shot); // teal: sweep here; ivory: go there first
+  if (p.way) drawArrow(p.way, p.at >= 0 ? INK.thread : INK.shot); // teal: sweep here; ivory: go there first
 }
 /** Along the rim, just inside it. */
 function drawArrow(w: Arrow, ink: string) {
@@ -169,7 +158,7 @@ function drawChange() {
   const G = app.G;
   if (G.mode !== 'change') return;
   const x = look.W / 2, y = look.cy, t = G.modeT, big = size(2.6);
-  if (G.bonus) look.outlined(`WHOLE CLOTH +${G.bonus}`, x, y + big * 0.95, size(1.3), INK.thread);
+  if (G.bonus) look.outlined(`RIM UNBROKEN +${G.bonus}`, x, y + big * 0.95, size(1.3), INK.thread);
   if (G.switched) { ctx.globalAlpha = Math.min(1, (t - tune.changeHold) / 0.2); look.outlined(`LEVEL ${G.level}`, x, y, big, INK.craft); ctx.globalAlpha = 1; }
 }
 function drawPlay(al: number) { look.play(app.G, rules, app.resumeT > 0 || app.freeze > 0 || app.scene !== 'play' ? 1 : al, { prompt: app.scene === 'play' ? drawPrompt : null }); drawChange(); }
@@ -179,31 +168,31 @@ function drawPause() {
   look.plate(x, look.H / 2, Math.min(look.W - 16, Math.max(s * 26, row.more ? 0 : row.w + s * 3)), h, 0.86);
   text('PAUSED', x, y + s * 2.5, size(2.2), INK.craft, 'center', 800, 3); y += s * 4.6 + bh / 2;
   button('resume', 'RESUME', x, y, { big: true, w: s * 15 }); button('restart', 'RESTART', x, y += bh + gap, { w: s * 15 }); switches(y += bh + gap + row.more);
-  const hint = ['P: resume    R: restart', '    M: sound    N: music'], line = hint.join('');
-  if (keys) text(look.textWidth(line, s, 500) < look.W - 40 ? line : hint[0], x, y + bh / 2 + s * 1.5, s, INK.dim, 'center', 500);
+  const hint = ['P: resume    R: restart', '    M: sound    N: music    F: flashing'], line = hint.join('');
+  if (keys) text(look.textWidth(line, s, 500) < Math.min(look.W - 40, s * 34) ? line : hint[0], x, y + bh / 2 + s * 1.5, s, INK.dim, 'center', 500);
 }
-/** How a run ended, and what would have helped: by the cause, or by the kind that reached the rim. */
+/** How a run ended, in plain words (the kinds' own names, millers and so on, are the design's), and what would have helped: by the cause, or by the kind that reached the rim. */
 const ENDS: Record<string, [string, string]> = {
-  shot: ['A lacewing\u2019s shot hit you', 'Your gun cannot stop a shot: step aside, or drop a net over it.'],
+  shot: ['A lacewing\u2019s shot hit you', 'You cannot shoot it down: step aside, or drop a net over it.'],
   rim: ['A third of the rim was eaten', 'Drop a net across the holes: it mends them.'],
-  M: ['A miller reached you at the rim', 'Clear your own lane first, or step out of it.'],
+  M: ['A moth reached you at the rim', 'Shoot what climbs in your own lane first, or move out of its way.'],
   L: ['A lacewing reached you at the rim', 'Shoot it while it hovers and lights up.'],
-  S: ['A silverfish reached you at the rim', 'It dodges: shoot, follow it, shoot again. Or net it.'],
-  W: ['A weevil reached you at the rim', 'It takes 5 hits but only one net.'],
-  E: ['An earwig reached you at the rim', 'It runs at any thread left out: drop yours sooner.'],
-  C: ['A cocoon fell on you', 'Hit it 3 times as it hangs, or leave the marked lanes.'],
+  S: ['A silverfish reached you at the rim', 'It dodges your shots: follow it and shoot again, or net it.'],
+  W: ['A weevil reached you at the rim', 'It takes 5 shots to kill, but a single net catches it.'],
+  E: ['An earwig reached you at the rim', 'It runs at your thread while it is out: drop the net sooner.'],
+  C: ['A cocoon fell on you', 'Shoot it 3 times while it hangs, or leave the lanes marked at the rim.'],
 };
 /** Lines no wider than w. */
 function wrap(t: string, w: number, s: number, weight: number): string[] { const out = ['']; for (const word of t.split(' ')) { const k = out.length - 1, more = out[k] ? out[k] + ' ' + word : word; if (out[k] && look.textWidth(more, s, weight) > w) out.push(word); else out[k] = more; } return out; }
 function drawOver() {
   const G = app.G, W = look.W, H = look.H, s = size(1), P = look.pad, end = ENDS[G.cause === 'HIT BY A SHOT' ? 'shot' : G.cause === 'THE RIM GAVE WAY' ? 'rim' : G.killer] || ENDS.M;
-  const press = app.device === 'touch' ? 'tap, sweep, lift' : app.device === 'keys' ? 'hold X, sweep, let go' : 'hold right, sweep, let go';
-  const tip = G.biggest ? end[1] : `Try a net next time: ${press}. Three in one pay nine times one.`;
+  const press = app.device === 'touch' ? 'tap, sweep, lift' : app.device === 'keys' ? 'hold X, sweep, let go' : 'hold the right button, sweep, let go';
+  const tip = G.biggest ? end[1] : `Try a net next time: ${press}. Three caught in one net score nine times as much as one.`;
   const short = H < s * 29, keys = app.mode === 'mouse', bh = Math.max(buttonH(), size(1.15) * 2.2), w = Math.min(W - P.left - P.right - 24, s * (short ? 52 : 32)), cw = short ? w / 2 : w, inner = cw - s * 2.4;
-  const far = kept.best - G.score, best = app.newBest ? app.wasBest ? `NEW BEST, +${G.score - app.wasBest}` : 'NEW BEST' : far ? `${far} SHORT OF YOUR BEST, ${kept.best}` : `LEVEL WITH YOUR BEST, ${kept.best}`;
+  const far = kept.best - G.score, best = app.newBest ? app.wasBest ? `NEW BEST, +${G.score - app.wasBest}` : 'NEW BEST' : far ? `${far} BELOW YOUR BEST, ${kept.best}` : kept.best ? `EQUAL TO YOUR BEST, ${kept.best}` : 'NO POINTS YET';
   type Row = [string, number, string, number, number]; // words, size, ink, weight, height of the line in text sizes
   const head: Row[] = [['GAME OVER', 2.2, INK.craft, 800, 3.3], ['SCORE', 1, INK.dim, 700, 1.5], [String(G.score), 2.5, INK.text, 800, 2.9], ...wrap(best, inner, size(app.newBest ? 1.25 : 1), 800).map((t): Row => [t, app.newBest ? 1.25 : 1, app.newBest ? INK.thread : INK.craft, 800, 1.5])];
-  const story: Row[] = [[`LEVEL ${G.level}   \u00b7   ${G.biggest ? 'BIGGEST NET \u00d7' + G.biggest : 'NO NET'}`, 1.15, INK.text, 700, 2.6], ...wrap(end[0], inner, size(1.15), 800).map((t): Row => [t, 1.15, INK.amber, 800, 1.6]), ...wrap(tip, inner, s, 500).map((t): Row => [t, 1, INK.text, 500, 1.45])];
+  const story: Row[] = [[`LEVEL ${G.level}   \u00b7   ${G.biggest ? 'BIGGEST NET \u00d7' + G.biggest : 'NOTHING NETTED'}`, 1.15, INK.text, 700, 2.6], ...wrap(end[0], inner, size(1.15), 800).map((t): Row => [t, 1.15, INK.amber, 800, 1.6]), ...wrap(tip, inner, s, 500).map((t): Row => [t, 1, INK.text, 500, 1.45])];
   const tall = (r: Row[]) => r.reduce((n, q) => n + q[4] * s, 0), foot = s * 1.1 + bh + (keys ? s * 2.1 : s * 0.6), body = short ? Math.max(tall(head), tall(story)) : tall(head) + tall(story), h = s * 1.2 + body + foot;
   look.play(G, rules, 1, {}); veil(0.42); const x = (P.left + W - P.right) / 2, top = (H - h) / 2; look.plate(x, H / 2, w, h, 0.88);
   const rows = (list: Row[], cx: number, y: number) => { for (const [t, k, ink, weight, high] of list) { text(t, cx, y + high * s / 2, size(k), ink, 'center', weight, k > 2 && weight === 800 && ink === INK.craft ? 3 : 0); y += high * s; } return y; };

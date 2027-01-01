@@ -3,6 +3,7 @@
 import { makeAwake } from './awake';
 import { TABLES, tune } from './config';
 import type { Command, GameEvent, KindId, State } from './game/types';
+import { learn } from './guide';
 import { clock, install, manual, params, type GameHook } from './hook';
 import { command, forgetTarget, ignore, listen, moved, newTube } from './input';
 import { makePace } from './pace';
@@ -11,19 +12,19 @@ import { app, kept, look, music, rules, settings, sound, STEP, type Scene } from
 
 // ---- What happened: sounds, prompts -------------------------------------------------------------------
 function heard(e: GameEvent, cmd: Command): void {
-  look.onEvent(e, app.G); if (app.events.length < 4000) app.events.push(e);
+  look.onEvent(e, app.G); learn(app.learned, e); if (app.events.length < 4000) app.events.push(e);
   const note = (k: KindId) => TABLES.kinds[k].note;
   switch (e.type) {
     case 'sideshot': sound.play('shot'); break;
     case 'shot': sound.play(app.G.reedT > 0 ? 'reedshot' : 'shot'); break;
     case 'warn': sound.play('warn', { time: e.time }); break;
     case 'hole': if (e.kind !== 'C') sound.play('hole'); break; // a cocoon's three holes have one sound: eat
-    case 'kill': sound.play('kill', { note: note(e.kind) }); app.learned.fire = true; break;
+    case 'kill': sound.play('kill', { note: note(e.kind) }); break;
     case 'bounce': sound.play('kill', { note: note(e.kind) }); break;
     case 'light': sound.play('light', { time: e.time }); break;
     case 'stretch': case 'giveback': sound.play('string', { laid: e.laid }); break;
-    case 'drop': sound.play('drop'); if (e.n) { sound.play('catch', { notes: e.kinds.map(note) }); app.learned.net = true; } if (e.n >= tune.bigCatch && !settings.reduced) app.freeze = Math.round(tune.freeze / STEP); break;
-    case 'move': app.learned.move++; moved(cmd, e.dir); break;
+    case 'drop': sound.play('drop'); if (e.n) { sound.play('catch', { notes: e.kinds.map(note) }); } if (e.n >= tune.bigCatch && !settings.reduced) app.freeze = Math.round(tune.freeze / STEP); break;
+    case 'move': moved(cmd, e.dir); break;
     case 'tube': newTube(); sound.play('tube'); break;
     case 'over': keepBest(); app.scene = 'over'; app.sceneT = 0; sound.play('over'); break;
     case 'land': app.gnawT = 0; break;

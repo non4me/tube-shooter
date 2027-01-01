@@ -87,6 +87,11 @@ Look and effects (10)
 - `lateFrom`, `lateCycle`, `lateGroups`: level L > 10 takes the groups of level `lateFrom + ((k - 1) mod lateCycle)`.
 
 - `promptLead`: depth beyond `netDepth` at which the net's prompt already asks for the sweep
+- `promptStart`: no nearer than this may the nearest enemy be for the net lesson to begin
+- `promptDrop`: an enemy in the craft's lane this near: the prompt asks for the drop, not the sweep
+- `promptStray`: seconds a pinned thread may be left before someone who knows nets is told how to drop it
+- `promptHelp`, `promptLevels`: up to this level, `HOLD TO FIRE` while an enemy is this near, learnt or not
+- `promptLate`: no arrow leads to another lane's enemy this near
 
 Drawing density and pace (10)
 - `densityMax`: canvas pixels a CSS pixel, at most; `pixelsMax`: of the whole canvas, as long as a CSS pixel keeps one

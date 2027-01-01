@@ -383,7 +383,7 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
     else if (e.type === 'cut') for (const l of e.lanes) { const p = middle(l, 0); tear(p[0], p[1], U * 0.14, INK.thread, Math.max(2, scraps() >> 1), 0.8); }
     else if (e.type === 'reed') { const v = vanish(); const s = textSize(1.4), top = pad.top + textSize(6); let y = Math.max(top, v[1]);
       const near = fx.pops.filter(p => p.t === 0).map(p => p.y); if (near.some(q => Math.abs(q - y) < s * 2)) { const hi = Math.min(...near) - s * 2.4, lo = Math.max(...near) + s * 2; y = hi > top && v[1] < (hi + lo) / 2 ? hi : lo; } // clear of the catch's own figures
-      pop(v[0], y, 'TRIPLE REED', s, INK.shot); fx.reedT = 0.25; }
+      pop(v[0], y, 'TRIPLE SHOT', s, INK.shot); fx.reedT = 0.25; }
     else if (e.type === 'reach') fx.by = e.kind;
     else if (e.type === 'land') { const p = middle(e.lane, 0); fx.lands.push({ lane: e.lane, t: 0 }); tear(p[0], p[1], U * 0.15, INK.amber, scraps() >> 1, 1.2); }
     else if (e.type === 'eat') { const p = middle(e.lane, 0.02); tear(p[0], p[1], U * 0.3, TABLES.kinds.C.color, scraps(), 1.1); }
@@ -488,8 +488,8 @@ export function makeLook(canvas: HTMLCanvasElement, tune: Tune, TABLES: Tables, 
       if (fx.death.by) figure(ctx, fx.death.by, hx, hy, Math.max(30, U * 0.27), Math.atan2(c.out[1], c.out[0]) + Math.PI / 2, 0, { lit: fx.death.by === 'L' || fx.death.by === 'E', hp: TABLES.kinds[fx.death.by].hits });
       else if (fx.death.cause === 'HIT BY A SHOT') spark(ctx, hx, hy, Math.max(14, U * 0.11), 0);
       for (const s of [-1, 1]) { rig(); ctx.globalAlpha = Math.max(0, 1 - k / 0.85); ctx.translate(s * (4 + 70 * k), 46 * k * k * (s > 0 ? 1 : 0.5) + 10 * k); ctx.rotate(s * k * 2.1); ctx.beginPath(); ctx.moveTo(0, -c.D); ctx.lineTo(s * 4, -c.D * 0.3); ctx.lineTo(-s * 4, c.D * 0.2); ctx.lineTo(0, c.D); ctx.lineTo(s * c.L, c.D); ctx.lineTo(s * c.L, -c.D); ctx.closePath(); ctx.clip(); shuttle(ctx, c.L, c.D, { nozzle: false }); ctx.restore(); }
-      const size = textSize(1.15), w = fx.death.cause.length * size * 0.66 + 26, x = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, c.x - c.out[0] * (U * 0.3 + (Math.abs(c.out[0]) > 0.6 ? w / 3 : 0)))), y = c.y - c.out[1] * U * 0.3;
-      plate(x, y, w, size * 2.1); text(fx.death.cause, x, y, size, INK.text, 'center', 800); return;
+      const says = fx.death.cause === 'REACHED AT THE RIM' ? 'CAUGHT AT THE RIM' : fx.death.cause, size = textSize(1.15), w = says.length * size * 0.66 + 26, x = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, c.x - c.out[0] * (U * 0.3 + (Math.abs(c.out[0]) > 0.6 ? w / 3 : 0)))), y = c.y - c.out[1] * U * 0.3;
+      plate(x, y, w, size * 2.1); text(says, x, y, size, INK.text, 'center', 800); return;
     }
     const lean = Math.max(-1.5, Math.min(1.5, fx.lean || 0)), stretch = 1 + Math.abs(lean) * 0.12;
     rig(); // pips: the spool, behind the craft
