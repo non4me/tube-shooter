@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: mode === 'single' ? 'dist-single' : 'dist',
     emptyOutDir: true,
+    // Vite's preload polyfill calls fetch(): the server's policy is connect-src 'none'.
+    modulePreload: { polyfill: false },
   },
   test: {
     include: ['tests/unit/**/*.test.ts'],
