@@ -71,8 +71,8 @@ def login():
     for _ in range(40):
         token, left = read()
         if left > 1800: return {"CLAUDE_CODE_OAUTH_TOKEN": token}
-        subprocess.run(["claude", "-p", "ok", "--setting-sources", "project", "--strict-mcp-config", "--model", "claude-haiku-5-5"],
-                       stdin=subprocess.DEVNULL, capture_output=True, cwd=os.environ["TMPDIR"])
+        subprocess.run(["claude", "-p", "ok", "--setting-sources", "", "--strict-mcp-config", "--tools", "", "--model", "claude-haiku-5-5"],
+                       stdin=subprocess.DEVNULL, capture_output=True, cwd="/var/empty")  # a folder no stage can write to
         if read()[1] <= 1800: time.sleep(60)
     sys.exit("the login token was not renewed in 40 minutes: log in to the CLI by hand")
 
