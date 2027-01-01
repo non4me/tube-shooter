@@ -10,7 +10,8 @@ The sessions run on the Claude subscription, so nothing is billed: USD here is t
 itself reports it (total_cost_usd). User-level settings, hooks and MCP servers are left out (--setting-sources project).
 A run that did not finish is recorded too: its cost was spent.
 """
-import argparse, collections, datetime, glob, json, os, pathlib, subprocess, sys
+import sys; sys.path.pop(0)  # never import a module a stage may have left beside this file
+import argparse, collections, datetime, glob, json, os, pathlib, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "studio/ledger.jsonl"
@@ -38,12 +39,12 @@ def sandbox():
     q = lambda p: json.dumps(str(p))
     sub = lambda *ps: " ".join(f"(subpath {q(p)})" for p in ps)
     lit = lambda *ps: " ".join(f"(literal {q(p)})" for p in ps)
-    return "".join(["(version 1)(allow default)(deny lsopen)(deny appleevent-send)",
+    return "".join(["(version 1)(allow default)(deny lsopen)(deny appleevent-send)(deny job-creation)",
         f"(deny file-write* {sub(HOME, '/opt', '/Library', '/Volumes', '/Applications')})",
         f"(deny file-read-data {sub(HOME, '/Volumes')})",
         f"(allow file-read-data {sub(ROOT, BROWSERS)})(allow file-write* {sub(ROOT)})",
-        f"(deny file-write* {sub(ROOT / '.git/hooks', ROOT / '.git/info', ROOT / '.claude', ROOT / 'studio/runs')}"
-        f" {lit(ROOT / '.git/config', ROOT / 'studio/run.py', ROOT / 'studio/chrome.sh', LEDGER)})",
+        f"(deny file-write* {sub(*(ROOT / '.git' / x for x in ('hooks', 'info', 'config', 'config.worktree', 'commondir', 'worktrees', 'modules')), ROOT / '.claude', ROOT / 'studio')})",
+        f"(allow file-write* {sub(STAGE_HOME)} {lit(ROOT / 'studio/decisions.md')})",
         f"(deny file-write-unlink {lit(ROOT, ROOT / '.git', ROOT / 'studio')})",
         "(deny process-exec " + lit(*(f"/usr/bin/{x}" for x in ("ssh", "scp", "sftp", "osascript", "open", "security", "sudo", "crontab", "at")), "/bin/launchctl") + ")",
         '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.coreservices.appleevents"))'])
@@ -52,7 +53,8 @@ def sandbox():
 def clean_env():
     STAGE_HOME.mkdir(exist_ok=True)
     return {"PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(STAGE_HOME), "LANG": "en_US.UTF-8", "TERM": "dumb",
-            "SHELL": "/bin/bash", "USER": os.environ["USER"], "TMPDIR": os.environ["TMPDIR"],
+            "SHELL": "/bin/bash", "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",  # commands of a stage do not see the login
+            "USER": os.environ["USER"], "TMPDIR": os.environ["TMPDIR"],
             "PLAYWRIGHT_BROWSERS_PATH": str(BROWSERS), "PAGE_SHOT_BROWSER": str(ROOT / "studio/chrome.sh"),
             "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "url.file:///nowhere/.pushInsteadOf", "GIT_CONFIG_VALUE_0": "https://",
             "GIT_CONFIG_KEY_1": "url.file:///nowhere/.pushInsteadOf", "GIT_CONFIG_VALUE_1": "git@"}
@@ -79,7 +81,7 @@ def add(row):
 def run(a):
     env = clean_env() | login()  # no API key, so the subscription; nothing else of this shell
     cmd = ["/usr/bin/sandbox-exec", "-p", sandbox(), "claude", "-p", "--setting-sources", "project", "--strict-mcp-config", "--output-format", "json",
-           "--permission-mode", "bypassPermissions", "--model", a.model, "--effort", a.effort,
+           "--permission-mode", "bypassPermissions", "--allowedTools", "Bash,Read,Write,Edit,Glob,Grep,Agent,Skill,NotebookEdit", "--model", a.model, "--effort", a.effort,
            "--max-budget-usd", str(a.budget), "--append-system-prompt", RULES]
     if a.resume: cmd += ["--resume", a.resume]
     start = now()
