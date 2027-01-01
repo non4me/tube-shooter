@@ -43,9 +43,9 @@ def sandbox():
         f"(deny file-write* {sub(HOME, '/opt', '/Library', '/Volumes', '/Applications')})",
         f"(deny file-read-data {sub(HOME, '/Volumes')})",
         f"(allow file-read-data {sub(ROOT, BROWSERS)})(allow file-write* {sub(ROOT)})",
-        f"(deny file-write* {sub(*(ROOT / '.git' / x for x in ('hooks', 'info', 'config', 'config.worktree', 'commondir', 'worktrees', 'modules')), ROOT / '.claude', ROOT / 'studio')})",
+        f"(deny file-write* {sub(*(ROOT / '.git' / x for x in ('hooks', 'info', 'config', 'config.worktree', 'commondir', 'worktrees', 'modules')), ROOT / '.claude', ROOT / 'studio', ROOT / 'deploy')})",  # deploy/ is run outside the sandbox
         f"(allow file-write* {sub(STAGE_HOME)} {lit(ROOT / 'studio/decisions.md')})",
-        f"(deny file-write-unlink {lit(ROOT, ROOT / '.git', ROOT / 'studio')})",
+        f"(deny file-write-unlink {lit(ROOT, ROOT / '.git', ROOT / 'studio', ROOT / 'deploy')})",
         "(deny process-exec " + lit(*(f"/usr/bin/{x}" for x in ("ssh", "scp", "sftp", "osascript", "open", "security", "sudo", "crontab", "at")), "/bin/launchctl") + ")",
         '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.coreservices.appleevents"))'])
 
