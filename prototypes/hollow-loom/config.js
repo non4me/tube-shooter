@@ -17,6 +17,12 @@ window.CONFIG = {
   bodyOfLane: { value: 0.8, min: 0.4, max: 1, step: 0.05 },
   bodyMaxU: { value: 0.30, min: 0.1, max: 0.5, step: 0.01 },
   bodyMinPx: { value: 14, min: 8, max: 30, step: 1 },
+  bodyMinTouch: { value: 19, min: 8, max: 30, step: 1 }, // the same in the touch layout
+  // Touch layout (3): the tube fills what these leave free
+  touchRim: { value: 0.17, min: 0.1, max: 0.3, step: 0.01 }, // U round the rim, for the craft
+  touchHud: { value: 8, min: 4, max: 14, step: 0.5 }, // text sizes kept on top in portrait: HUD and prompt
+  touchThumb: { value: 0.22, min: 0, max: 0.4, step: 0.01 }, // of H kept at the bottom in portrait
+  touchSide: { value: 0.15, min: 0, max: 0.3, step: 0.01 }, // of W kept on each side in landscape
 
   // Craft and input (3); steps are 1/60 s
   pointerSteps: { value: 2, min: 1, max: 10, step: 1 }, // mouse and touch: steps a lane
@@ -28,6 +34,8 @@ window.CONFIG = {
   keyDot: { value: 0.25, min: 0, max: 0.9, step: 0.05 },
   keyMemory: { value: 0.35, min: 0, max: 1, step: 0.05 }, // s a released key keeps its way round
   touchLane: { value: 0.055, min: 0.02, max: 0.15, step: 0.005 }, // part of min(W, H) a lane
+  touchLaneMin: { value: 16, min: 10, max: 30, step: 1 }, // px: always more than a tap may move
+  touchLaneMax: { value: 26, min: 20, max: 60, step: 1 }, // px: a thumb does not grow with a tablet
   touchKeep: { value: 4, min: 1, max: 12, step: 1 }, // lanes a thumb can be ahead
   tapTime: { value: 0.2, min: 0.05, max: 0.5, step: 0.01 },
   tapMove: { value: 12, min: 4, max: 40, step: 1 }, // px
@@ -98,6 +106,8 @@ window.CONFIG = {
   shakeTime: { value: 0.15, min: 0, max: 1, step: 0.05 },
   chevronAt: { value: 0.2, min: 0, max: 0.5, step: 0.05 },
   rimWarn: { value: 2, min: 0, max: 6, step: 1 }, // holes left before the collapse
+  litSize: { value: 1.3, min: 1, max: 1.8, step: 0.05 }, // a lacewing lighting up, times its size
+  holeLong: { value: 0.4, min: 0.2, max: 1, step: 0.05 }, // a hole's tears where V is far off the cloth (River)
   spitMinPx: { value: 12, min: 6, max: 30, step: 1 },
 };
 

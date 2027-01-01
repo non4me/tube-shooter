@@ -13,7 +13,8 @@ For the builder. "FB" = first build, "LS" = later stage; unmarked = first build.
 
 ## 2. Tube
 Projection, screen y down, W×H the window in CSS px:
-- `U = min(0.385 W, 0.385 H)` px per shape unit. Centre `C = (W/2, 0.54 H)`; if W < H, `C = (W/2, 0.44 H)`.
+- Mouse layout: `U = min(0.385 W, 0.385 H)` px per shape unit. Centre `C = (W/2, 0.54 H)`; if W < H, `C = (W/2, 0.44 H)`.
+- Touch layout (section 3): `U` is the largest at which the tube's own box (rim and far end), with 0.17 U round it for the craft, fits the free area, and is worked out again for each tube. Free area inside the notch insets: portrait, 2 px from the sides, 8 text sizes on top (HUD, prompt) and 0.22 H at the bottom (the thumb), spare height 40% above, 60% below; landscape, the whole height and 0.15 W off each side.
 - `s(d) = 1 / (1 + 4 d)` (rim 1, middle 0.33, far end 0.2). Screen point of rim point `p` at depth `d` = `C + U * (V + (p - V) * s(d))`. `V` is the vanishing point.
 - Lane `i` lies between points `i` and `i+1` (closed: the last joins the first). Closed shapes list N points, open ones N+1. Lane middle = the mean of its two points.
 - The list is the shape: do not smooth or resample. Start = the craft's first lane.
@@ -31,25 +32,45 @@ Projection, screen y down, W×H the window in CSS px:
 | 9 | Hook, open | 14 | 0.05,-0.1 | 5 | 0.95,-0.05 0.91,0.24 0.84,0.51 0.64,0.72 0.38,0.84 0.1,0.9 -0.19,0.89 -0.46,0.81 -0.71,0.67 -0.88,0.44 -0.89,0.15 -0.87,-0.14 -0.84,-0.42 -0.82,-0.71 -0.8,-1 |
 | 10 | Ammonite, closed | 18 | 0,0 | 16 | 0,0.62 -0.29,0.59 -0.54,0.43 -0.7,0.18 -0.75,-0.11 -0.67,-0.4 -0.5,-0.64 -0.26,-0.8 0.03,-0.87 0.33,-0.83 0.59,-0.7 0.8,-0.49 0.94,-0.23 0.99,0.06 0.95,0.35 0.83,0.62 0.56,0.74 0.27,0.74 |
 
-Drawn size at depth `d`: `w = min(0.8 × lane width, 0.30 U) × s(d)`, where lane width is the rim distance between the lane's two points; never under 14 px. Enemies are `w` wide and at most `0.9 w` tall, turned so that their "up" points from V to the lane middle. The craft is `1.1 w` long and 0.11 U deep.
+Drawn size at depth `d`: `w = min(0.8 × lane width, 0.30 U) × s(d)`, where lane width is the rim distance between the lane's two points; never under 14 px (touch layout: 19 px, so a far enemy is still known by its shape on a phone). Enemies are `w` wide and at most `0.9 w` tall, turned so that their "up" points from V to the lane middle. The craft is `1.1 w` long and 0.11 U deep.
 
 ## 3. Craft and input
 The craft lies along the rim, just outside it: a weaver's shuttle, pointed at both ends, with a short nozzle in its middle aimed at V. It is always in one lane; its picture catches up within 0.05 s.
 - It moves one lane at a time, never jumping over a lane, except that **it skips holes** when no thread is out (it cannot stand on one).
 - It cannot enter a lane with a landed enemy: it stops beside it. At the end of an open rim it stops.
-- All inputs are live all the time; the last one used steers. Only the prompts' wording follows the last device used.
+- All inputs are live all the time; the last one used steers. In mouse mode the prompts' wording follows the last device used.
+
+### Modes: the layout that suits the device
+- **Start:** any fine pointer (`any-pointer: fine`) → MOUSE mode, even with a touch screen: a mouse, when there is one, comes first. Otherwise TOUCH mode. A fine pointer plugged in later → mouse mode.
+- **Corrected by use:** in touch mode the first real mouse movement, click or key → mouse mode. In mouse mode the first touch → touch mode, but only while no real mouse has moved or clicked on this page; after that touch still steers, fires and nets, and the layout stays. So a laptop touched before its mouse is moved shows the touch layout until the mouse moves.
+- A *real* mouse: an event with movement or a button, not within 1 s after a touch (browsers imitate a mouse then). Modifier and volume keys are no keys.
+- **Mouse mode:** the title tells of mouse and keys only; buttons at least 44 px.
+- **Touch mode:** the title tells of the thumb only, in large type: DRAG to move, HOLD to fire, TAP to pin the net, SWEEP, LIFT to drop it. Buttons 54 px. Everything stays inside `env(safe-area-inset-*)`. Pause is at the bottom right in portrait, the top right in landscape: where a thumb gets to. In landscape LEVEL stands under BEST, so that the tube has the whole height. No scroll, zoom, selection, callout or pull-to-refresh.
+- Turning the phone or changing the window's size lays everything out again and pauses nothing.
+
 
 | | Mouse | Keyboard | Touch (one thumb; a second finger is ignored) |
 |---|---|---|---|
 | Steer | The craft runs to the lane whose middle is nearest the pointer | Arrows or WASD | Drag anywhere: the craft follows the thumb's movement |
 | Speed | 1 lane per 2 steps | First lane on the press, next after 7 steps, then 1 per 4 steps | 1 lane per 2 steps |
-| Fire | Hold left | Hold Space, Z or J | While the thumb is down, from 0.2 s or 12 px of movement on |
+| Fire | Hold left | Hold Space, Z or J | While the thumb is down, moving or still, from 0.2 s or 12 px of movement on |
 | Net | Hold right | X or K | Tap (under 0.2 s and 12 px) pins; the next lift drops the net |
-| Other | Buttons on screen | P or Esc pause, M sound, F flashing, R restart, Enter start | Buttons on screen, at least 44 px |
+| Other | Buttons on screen | P or Esc pause, M sound, F flashing, R restart, Enter start | Buttons on screen |
 
 - **Mouse target:** it changes only when another lane middle is 10% nearer than the present one. On a closed tube, a pointer inside the rim and more than 0.5 U from every lane middle leaves the target alone. With a thread out and the target on a threaded lane, the craft goes back along the thread to it, however long that way is. Otherwise it takes the way with fewer lanes (tie: the way it last moved, or rising index if it has not moved yet); if that way is blocked it waits there and does not turn round. Pointing at a hole means the nearest intact lane (with a thread out, the hole itself). An arrow key cancels the target until the pointer moves 8 px. The right-click menu is off. A click on a button never fires or pins.
 - **Keys are as seen on screen:** on the press, take the rim's direction at the craft (unit vector, rising index). If its dot product with the key's direction is at least 0.25 in size, its sign gives the way round; otherwise, if the craft's last move was made by this same key, keep that way; if not, nothing happens. The way is kept while the key is held, and for a press of the same key within 0.35 s of letting go, so tapping round a corner never turns back. Two keys: the last pressed wins; when it is let go the other is read as a new press.
-- **Touch:** each movement of the thumb, projected on the rim's direction at the craft, adds to a sum; each `0.055 × min(W, H)` px is one lane. The sum is kept within ±4 lanes and cleared on lift.
+- **Touch:** each movement of the thumb, projected on the rim's direction at the craft, adds to a sum; each `0.055 × min(W, H)` px, but at least 16 and at most 26 px, is one lane. The sum is kept within ±4 lanes. Where the craft is stopped (the end of an open rim, a landed enemy, a taut thread) the sum is emptied.
+  - On lift, whole lanes still in the sum are moved at once, one by one, then the net drops, then the rest is cleared. When the browser cancels the touch it is only cleared, and the net is not dropped.
+  - In play a button answers on the lift, if the thumb has not moved 12 px; a drag that begins on a button steers.
+- **Why touch is so** (thought through as a player, stage 4):
+  - *Does the thumb hide the play?* No, kept: the drag is relative, so the thumb rests anywhere. What was missing was the room for it: see the touch layout in section 2.
+  - *Is a tap confusable with a short drag?* No, kept: a tap moves under 12 px and one lane takes at least 16, so what moves the craft never pins. The floor of 16 px makes this true on the smallest phone (0.055 gave 11 px in a 200 px wide window).
+  - *Can one fire without moving?* Yes, kept: a still thumb fires after 0.2 s.
+  - *Changed, lift:* a quick sweep ended before the craft had run its lanes, and the lift threw the rest away, so the net fell short of what the thumb had drawn.
+  - *Changed, stop:* up to 4 lanes were saved up against a stop, so turning back did nothing for the first 80 px on a phone.
+  - *Changed, the tap's clock:* its 0.2 s run by the time of the touch events, not by the game's steps; a slow frame turned a quick tap into a hold, and no net was pinned.
+  - *Changed, 26 px at most:* a tablet's lane took 45 px, half a round 400 px; a thumb does not grow with the screen.
+  - *Changed, pause on the lift:* its place is now within the thumb's reach, so a thumb set down there by chance must not stop the game.
 - Losing window focus pauses; every held input counts as let go, without dropping the net. Held fire goes on working after a lost life or a level change; the net needs a new press.
 - M and F work on every screen; R works on Pause and Game over only.
 
@@ -146,19 +167,20 @@ Flow: Title → Play → (level change → Play)... → Game over → Play. Paus
 
 | Screen | Shows | Leaves by |
 |---|---|---|
-| Title | HOLLOW LOOM, tube 1 with the craft and two drifting millers behind it, BEST, three control lines for mouse, keys and touch, SOUND and FLASHING buttons, `PRESS ENTER OR CLICK` (touch: `TAP TO START`) | Enter, Space, click or tap not on a button |
-| Play | Top left SCORE and BEST, top middle LEVEL n, top right lives as small shuttles and a pause button, bottom left the spool | P, Esc, the button, lost focus → Pause; last life → Game over |
+| Title | HOLLOW LOOM, tube 1 with the craft and two drifting millers behind it, BEST, the control lines of the present mode (section 3), SOUND and FLASHING buttons, `PRESS ENTER OR CLICK` (touch: `TAP TO START`) | Enter, Space, click or tap not on a button |
+| Play | Top left SCORE and BEST, top middle LEVEL n, top right lives as small shuttles and a pause button (touch mode: section 3), bottom left the spool | P, Esc, the button, lost focus → Pause; last life → Game over |
 | Level change, 2.0 s | 0.4 s hold; then a strip of cloth wipes sideways across the screen, hiding the old tube and uncovering the next one already in place; `LEVEL n`, and `WHOLE CLOTH +value` if earned. Steering and gun off | by itself |
 | Pause | PAUSED, RESUME, RESTART, SOUND, FLASHING; the game dimmed behind | P, Esc or RESUME → back, play goes on after 0.5 s; R or RESTART → new run |
-| Game over | GAME OVER, SCORE, BEST (or `NEW BEST`), LEVEL, BIGGEST NET ×n, `PRESS R TO PLAY AGAIN` and a button | R, Enter or the button → new run on level 1, no title. All input is ignored for the first 0.6 s; Space and clicks elsewhere do nothing, as the player may still be firing |
+| Game over | GAME OVER, SCORE, BEST (or `NEW BEST`), LEVEL, BIGGEST NET ×n, `PRESS R TO PLAY AGAIN` (mouse mode) and a button | R, Enter or the button → new run on level 1, no title. All input is ignored for the first 0.6 s; Space and clicks elsewhere do nothing, as the player may still be firing |
 
-- Prompts, one at a time, in the middle of the tube, in level 1: `MOVE` until the craft has moved 3 lanes → `HOLD TO FIRE` until the first gun kill → from the first group of 3 or more, and only with 3 or more thread: `HOLD, SWEEP, LET GO`, with an arrow pointing clockwise, until a net catches something. Each has the button for the device drawn with it (mouse: left / right button; keys: SPACE / X; touch: a thumb, and the third reads `TAP, SWEEP, LIFT`). A prompt not finished comes back in the next level; one finished stays away until the page is reloaded.
+- Prompts, one at a time, never over the tube: to its left, one word a line, where the plate fits between the window's side and the tube; otherwise above the rim, under the HUD. In level 1: `MOVE` until the craft has moved 3 lanes → `HOLD TO FIRE` until the first gun kill → from the first group of 3 or more, and only with 3 or more thread: `HOLD, SWEEP, LET GO`, with an arrow pointing clockwise, until a net catches something. Each has the button for the device drawn with it (mouse: left / right button; keys: SPACE / X; touch: a thumb; the first reads `DRAG`, the third `TAP, SWEEP, LIFT`). A prompt not finished comes back in the next level; one finished stays away until the page is reloaded.
 - Saved between visits under `hollow-loom.v1`: best score, sound on/off, flashing. If saving is refused the game runs without it. Best is written at game over and on restart from Pause.
 - Text: system sans-serif, at least 0.026 × min(W, H) and never under 14 px; off-white #F4EFE2.
 
 ## 10. Look, effects, sound
-Drawn from back to front: room #0B0E1F with a soft warm glow on the player's side · lane walls #171C3A and #1C2245 by turns, with woven pattern where nets fell (up to 3 falls deepen it, never brighter than #343C73) · lane lines #3A4470 · a short notch #C9B98A across the far end of the craft's lane, never under 10 px · holes · enemies from far to near · net and thread #35E0C8 · rim #8E97C4 · player shots, short ivory dashes #FFE7A8 · craft #FFF4D6 · bursts · **spits on top of everything in the tube**: a four-point spark, white core, pink #FF3FA4, dark outline, never under 12 px · pops, HUD.
-- **Danger on the rim has shapes:** a hole is a black gap with frayed ends and an amber edge #FFB347; a landed enemy has a filling wedge under it; an enemy at d < 0.2 in the craft's lane puts two chevrons on that lane; 2 holes or fewer before collapse, the whole rim is drawn dashed and trembles.
+Drawn from back to front: room #0B0E1F with a soft warm glow on the player's side · lane walls #171C3A and #1C2245 by turns, with woven pattern where nets fell (up to 3 falls deepen it, never brighter than #343C73) · lane lines #3A4470 · a short notch #C9B98A across the far end of the craft's lane, never under 10 px · holes · enemies from far to near · net and thread #35E0C8 · rim #8E97C4 · player shots, short ivory dashes #FFE7A8 · craft #FFF4D6 · bursts · prompt · **spits on top of everything in the tube**: a four-point spark, white core, pink #FF3FA4, dark outline, never under 12 px · pops, HUD.
+- **Danger on the rim has shapes:** a hole is a black gap with frayed ends and an amber edge #FFB347 (on River, where V is far off, its tears and the landed enemy's wedge are 0.4 as deep, or they would run far down the lanes); a landed enemy has a filling wedge under it; an enemy at d < 0.2 in the craft's lane puts two chevrons on that lane; 2 holes or fewer before collapse, the whole rim is drawn dashed and trembles.
+- A lacewing lighting up is drawn 1.3 times its size.
 - Kinds differ in movement too: millers flutter, lacewings hover still, silverfish wriggle, weevils plod in steps.
 - Bursts: 10 torn-cloth scraps in the enemy's colour, 0.4 s. A catch of 3 or more: 0.05 s freeze, and a shake of 6 px for 0.15 s.
 - **Full flashing** still never lights the whole screen and never blinks faster than 3 times a second. **Reduced** (the first-visit default when the system asks for reduced motion): no shake, no freeze, no trembling, no pulsing; lighting-up is a steady change of shape; scraps halved. Every warning above still shows.

@@ -12,3 +12,8 @@
 - 2027-01-01 · stage 3 · Added beyond numbers.md: a faint light down the craft's lane, a teal tint on threaded lanes, the 6 px shake also when a life is lost, "MENDED" pops.
 - 2027-01-01 · stage 3 · Prompts sit at V in the tube's middle; on River (V off the cloth) above the far end, so they hide no enemy.
 - 2027-01-01 · stage 3 · A throwaway input and edge-case test and a frame timer were run outside the repo at the owner's request for checks; not kept (stage 7 writes the real tests).
+- 2027-01-01 · stage 4 · A touch before any real mouse movement switches even a device that reports a mouse to the touch layout (the brief's "has shown no mouse"); the first mouse movement brings mouse mode back for good.
+- 2027-01-01 · stage 4 · A key switches a touch device to mouse mode but does not count as a mouse shown, so a tablet with a keyboard goes back to touch on the next touch.
+- 2027-01-01 · stage 4 · Touch mode sizes the tube per tube shape (numbers 2), so the Drop is drawn much larger than in the mouse layout; mouse layout unchanged.
+- 2027-01-01 · stage 4 · Pause sits at the bottom right on an upright phone and answers on the lift, so a drag beginning there steers.
+- 2027-01-01 · stage 4 · evidence/ of the first build is kept as it was; new screenshots come from `check.mjs --shots DIR`.

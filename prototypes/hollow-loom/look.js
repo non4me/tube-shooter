@@ -95,18 +95,35 @@ const motion = { // frames and their pace, the kind's own way of moving
 /** The picture for one canvas. settings: { reduced }. */
 function makeLook(canvas, tune, TABLES, settings) {
   const ctx = canvas.getContext('2d', { alpha: false });
-  let W = 0, H = 0, R = 1, U = 1, cx = 0, cy = 0, tube = null;
+  let W = 0, H = 0, R = 1, U = 1, cx = 0, cy = 0, tube = null, touch = false, pad = { top: 0, right: 0, bottom: 0, left: 0 };
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
   let layer = null, lg = null, old = null, baked = [], cloth = null;
   let fx = { scraps: [], pops: [], rays: [], shakeT: 0, flash: 0, pos: 0, recoil: 0, tautT: 0, dryT: 0, pinT: 0, death: null, t: 0, kickT: 0, gainT: 0, lifeT: 0 };
 
   // ---- Projection (numbers 2) --------------------------------------------------------------
+  /** The tube's own box in shape units: the rim and the far end. */
+  function shapeBox(t) {
+    const far = 1 / (1 + tune.perspective), xs = [], ys = [];
+    for (const p of t.pts) { xs.push(p[0], t.v[0] + (p[0] - t.v[0]) * far); ys.push(p[1], t.v[1] + (p[1] - t.v[1]) * far); }
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  }
+  /** Where the tube goes: fixed in the mouse layout; as large as the free area allows in the touch layout. */
+  function frameTube() {
+    if (!touch || !tube) { U = Math.min(tune.unit * W, tune.unit * H); cx = W / 2; cy = (W < H ? tune.centreYTall : tune.centreY) * H; return; }
+    const b = shapeBox(tube), m = tune.touchRim, tall = W < H, side = tall ? 2 : tune.touchSide * W;
+    const x0 = pad.left + side, x1 = W - pad.right - side, y0 = pad.top + (tall ? tune.touchHud * textSize(1) : 2), y1 = H - (tall ? Math.max(tune.touchThumb * H, pad.bottom + 70) : pad.bottom + 2);
+    U = Math.min((x1 - x0) / (b.x1 - b.x0 + 2 * m), (y1 - y0) / (b.y1 - b.y0 + 2 * m));
+    const spare = y1 - y0 - U * (b.y1 - b.y0 + 2 * m);
+    cx = (x0 + x1) / 2 - U * (b.x0 + b.x1) / 2; cy = y0 + spare * (tall ? 0.4 : 0.5) + U * (m - b.y0); // tall: higher, to leave the thumb more room
+  }
+  /** The tube with the craft's margin round it, on the screen. */
+  function tubeBox() { const b = shapeBox(tube), m = tune.touchRim; return { x0: cx + U * (b.x0 - m), x1: cx + U * (b.x1 + m), y0: cy + U * (b.y0 - m), y1: cy + U * (b.y1 + m) }; }
   const persp = d => 1 / (1 + tune.perspective * d);
   function pt(p, d) { const s = persp(d), v = tube.v; return [cx + U * (v[0] + (p[0] - v[0]) * s), cy + U * (v[1] + (p[1] - v[1]) * s)]; }
   const edge = (i, d) => pt(tube.pts[((i % tube.pts.length) + tube.pts.length) % tube.pts.length], d);
   function across(i, u, d) { const a = tube.pts[i], b = tube.pts[(i + 1) % tube.pts.length]; return pt([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], d); }
   const middle = (i, d) => pt(tube.mids[i], d);
-  const bodyAt = (i, d) => Math.max(tune.bodyMinPx, Math.min(tune.bodyOfLane * tube.widths[i] * U, tune.bodyMaxU * U) * persp(d));
+  const bodyAt = (i, d) => Math.max(touch ? tune.bodyMinTouch : tune.bodyMinPx, Math.min(tune.bodyOfLane * tube.widths[i] * U, tune.bodyMaxU * U) * persp(d));
   /** A place between lanes (a slide): screen point, body width and "up" angle. */
   function place(i, d, slide, dir) {
     const a = middle(i, d), vx = cx + U * tube.v[0], vy = cy + U * tube.v[1]; let x = a[0], y = a[1], w = bodyAt(i, d);
@@ -200,7 +217,7 @@ function makeLook(canvas, tune, TABLES, settings) {
   let ahead = []; // sprites still to draw: two a step from the title on, so none is drawn first in the thick of it
   function plan() {
     sprites.clear(); ahead = [];
-    const px = [1, 0.6, 0.38, 0.22].map(k => tune.bodyMaxU * U * k).concat(tune.bodyMinPx), sizes = [...new Set(px.map(p => SIZES.find(s => s >= p * R) || 320))];
+    const px = [1, 0.6, 0.38, 0.22].map(k => tune.bodyMaxU * U * k).concat(tune.bodyMinPx, tune.bodyMinTouch), sizes = [...new Set(px.map(p => SIZES.find(s => s >= p * R) || 320))];
     for (const kind in figures) for (const size of sizes) for (let f = 0; f < motion[kind].frames; f++) {
       const hits = TABLES.kinds[kind].hits; for (let hp = hits > 1 ? hits : 0; hp >= (hits > 1 ? 1 : 0); hp--) ahead.push([kind, f, false, hp, size / R]);
       if (kind === 'L') ahead.push([kind, f, true, 0, size / R]);
@@ -252,6 +269,7 @@ function makeLook(canvas, tune, TABLES, settings) {
     ctx.fillStyle = color || INK.text; ctx.fillText(s, x, y);
     const w = ctx.measureText(s).width; if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'; return w;
   }
+  function textWidth(s, size, weight) { ctx.font = `${weight || 600} ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`; return ctx.measureText(s).width; }
   const textSize = k => Math.max(tune.textMinPx, tune.textPart * Math.min(W, H)) * (k || 1);
   function plate(x, y, w, h, a) { ctx.fillStyle = `rgba(8,9,22,${a === undefined ? 0.78 : a})`; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, Math.min(12, h / 3)); ctx.fill(); }
 
@@ -281,18 +299,19 @@ function makeLook(canvas, tune, TABLES, settings) {
     }
   }
   function drawHole(i, holes) {
-    const n = 9, deep = k => 0.11 + 0.055 * noise(i * 7 + k * 3.1) + (k % 2 ? 0.035 : -0.02);
+    // where V is far off (River) a depth is a long way on the screen: shorter tears, and fewer of them
+    const long = tube.v[1] < -0.5, z = long ? tune.holeLong : 1, n = long ? 5 : 9, deep = k => z * (0.11 + 0.055 * noise(i * 7 + k * 3.1) + (k % 2 ? 0.035 : -0.02));
     ctx.beginPath(); const a = edge(i, -0.012), b = edge(i + 1, -0.012); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
-    const torn = []; for (let k = n; k >= 0; k--) torn.push(across(i, k / n, k === 0 || k === n ? 0.03 : deep(k)));
+    const torn = []; for (let k = n; k >= 0; k--) torn.push(across(i, k / n, k === 0 || k === n ? 0.03 * z : deep(k)));
     torn.forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); ctx.fillStyle = '#020207'; ctx.fill();
     ctx.beginPath(); torn.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = INK.amber; ctx.lineWidth = Math.max(1.8, U * 0.009); ctx.lineJoin = 'miter'; ctx.stroke();
     ctx.strokeStyle = alpha(INK.amber, 0.75); ctx.lineWidth = 1.1; ctx.beginPath(); // frayed ends
-    for (let k = 1; k < n; k++) { const p = across(i, k / n, deep(k)), q = across(i, k / n + 0.05 * (noise(k + i) - 0.5), deep(k) - 0.05 - 0.03 * noise(k * 5 + i)); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
-    for (const s of [0, 1]) for (let k = 0; k < (holes[root.Geo.lane(tube, i + (s ? 1 : -1))] ? 0 : 4); k++) { const p = across(i, s, 0), q = across(i, s + (s ? -1 : 1) * (0.1 + 0.11 * noise(k + i * 3)), -0.02 + k * 0.016); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+    for (let k = 1; k < n; k++) { const p = across(i, k / n, deep(k)), q = across(i, k / n + 0.05 * (noise(k + i) - 0.5), deep(k) - z * (0.05 + 0.03 * noise(k * 5 + i))); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
+    for (const s of [0, 1]) for (let k = 0; k < (holes[root.Geo.lane(tube, i + (s ? 1 : -1))] ? 0 : 4); k++) { const p = across(i, s, 0), q = across(i, s + (s ? -1 : 1) * (0.1 + 0.11 * noise(k + i * 3)), z * (-0.02 + k * 0.016)); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }
     ctx.stroke();
   }
   function drawGnaw(e) { // the wedge that fills up under a landed enemy
-    const k = Math.min(1, e.gnawT / e.gnawFor), tip = 0.17;
+    const k = Math.min(1, e.gnawT / e.gnawFor), tip = tube.v[1] < -0.5 ? 0.17 * tune.holeLong : 0.17;
     ctx.beginPath(); poly(ctx, e.lane, [[0.06, 0], [0.94, 0], [0.5, tip]]); ctx.fillStyle = 'rgba(6,5,12,0.8)'; ctx.fill(); ctx.strokeStyle = INK.amber; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.beginPath(); poly(ctx, e.lane, [[0.5 - 0.42 * k, tip * (1 - k)], [0.5 + 0.42 * k, tip * (1 - k)], [0.5, tip]]); ctx.fillStyle = INK.amber; ctx.fill();
   }
@@ -354,7 +373,7 @@ function makeLook(canvas, tune, TABLES, settings) {
   // ---- What the rules told -----------------------------------------------------------------------------
   function onEvent(e, G) {
     const scraps = () => Math.round(tune.scraps * (settings.reduced ? 0.5 : 1));
-    if (e.type === 'tube') { const was = tube && e.level > 1 ? { tube, layer, holes: fx.holes, W, H } : null; setTube(G); old = was; fx.nets = []; }
+    if (e.type === 'tube') { const was = tube && e.level > 1 ? { tube, layer, holes: fx.holes, U, cx, cy } : null; setTube(G); old = was; fx.nets = []; }
     else if (e.type === 'kill' || e.type === 'burst') {
       const p = middle(e.lane, e.d), w = bodyAt(e.lane, e.d), c = TABLES.kinds[e.kind].color; tear(p[0], p[1], Math.max(18, w), c, scraps());
       if (e.type === 'kill') { pop(p[0], p[1], String(e.points), textSize(1), mix(c, '#FFFFFF', 0.4)); fx.gainT = 0.2; }
@@ -392,12 +411,13 @@ function makeLook(canvas, tune, TABLES, settings) {
       const want = Math.min(3, G.weave[i] - G.nets.reduce((s, n) => s + (n.lanes.includes(i) ? 1 : 0), 0)); if (want !== baked[i] && want >= 0) { baked[i] = want; silk(lg, i, want); }
     }
   }
-  function setTube(G) { tube = G.tube; fx.pos = G.craft.lane; fx.lean = 0; fx.holes = G.holes; fx.rays = []; fx.death = null; baked = []; bakeAll(G.weave); }
+  function setTube(G) { tube = G.tube; frameTube(); fx.pos = G.craft.lane; fx.lean = 0; fx.holes = G.holes; fx.rays = []; fx.death = null; baked = []; bakeAll(G.weave); }
 
   // ---- The whole play picture ------------------------------------------------------------------------------
-  /** o: { time (runs on in menus), craft: false to leave it out } */
+  /** o: { craft: false to leave it out, prompt: a function that draws the prompt } */
   function play(G, R_, al, o) {
-    o = o || {}; const t = fx.t; if (G.mode === 'dying') al = 1; // everything stands still ctx.setTransform(R, 0, 0, R, 0, 0);
+    o = o || {}; const t = fx.t; if (G.mode === 'dying') al = 1; // everything stands still
+    ctx.setTransform(R, 0, 0, R, 0, 0);
     ctx.drawImage(layer, 0, 0, W, H);
     ctx.save();
     if (fx.shakeT > 0 && !settings.reduced) { const k = tune.shakePx * fx.shakeT / tune.shakeTime; ctx.translate(Math.sin(t * 190) * k, Math.cos(t * 230) * k * 0.7); ctx.drawImage(layer, 0, 0, W, H); }
@@ -421,7 +441,8 @@ function makeLook(canvas, tune, TABLES, settings) {
       let time = t + e.id * 0.37, a = q.a;
       if (e.kind === 'M' && !e.landed) { a += Math.sin(time * 5) * 0.13; q.x += Math.cos(q.a) * Math.sin(time * 3.1) * q.w * 0.05; q.y += Math.sin(q.a) * Math.sin(time * 3.1) * q.w * 0.05; }
       if (e.landed) { time = t * 2; if (!settings.reduced) a += Math.sin(t * 31 + e.id) * 0.05; }
-      figure(ctx, e.kind, q.x, q.y, q.w, a, time, { lit: e.phase === 'light' && e.slideT <= 0, hp: e.hp });
+      const lit = e.phase === 'light' && e.slideT <= 0; if (lit) q.w *= tune.litSize;
+      figure(ctx, e.kind, q.x, q.y, q.w, a, time, { lit, hp: e.hp });
       if (caught.has(e)) bracket(q.x, q.y, q.w, q.a);
     }
     for (const n of G.nets) {
@@ -439,6 +460,7 @@ function makeLook(canvas, tune, TABLES, settings) {
     for (const s of G.shots) { const d = s.pd + (s.d - s.pd) * al, a = middle(s.lane, Math.max(0, d - 0.03)), b = middle(s.lane, d + 0.035), k = persp(d); for (const pass of [[alpha(INK.shot, 0.25), U * 0.05 * k + 3], [INK.shot, U * 0.021 * k + 1.6]]) { ctx.strokeStyle = pass[0]; ctx.lineWidth = pass[1]; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); } }
     if (o.craft !== false && G.mode !== 'over') drawCraft(G, R_, pc, caught.size);
     for (const s of fx.scraps) drawScrap(s, al);
+    if (o.prompt) o.prompt(); // above the tube's parts, under the spits
     for (const s of G.spits) { const d = Math.max(0, s.pd + (s.d - s.pd) * al), p = middle(s.lane, d); spark(ctx, p[0], p[1], Math.max(tune.spitMinPx / 2 + 1, U * 0.082 * persp(d)), settings.reduced ? 0 : Math.sin(t * 9 + s.id) * 0.35); }
     for (const p of fx.pops) { const k = p.t / tune.popTime, size = p.size * (1 + 0.35 * Math.max(0, 1 - p.t / 0.09)); ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3; ctx.lineJoin = 'round'; outlined(p.s, clampX(p.x, p.s, size), p.y - U * 0.13 * (1 - (1 - k) * (1 - k)), size, p.color); ctx.globalAlpha = 1; }
     ctx.restore();
@@ -483,19 +505,20 @@ function makeLook(canvas, tune, TABLES, settings) {
     const k = (G.modeT + al / 60 - tune.changeHold) / tune.wipeTime; if (k >= 1) return;
     const c = clothStrip(), w = c.width / R, e = k * k * (3 - 2 * k), x = -w + (W + w) * e;
     ctx.save(); ctx.beginPath(); ctx.rect(x + w / 2, 0, W, H); ctx.clip(); ctx.drawImage(old.layer, 0, 0, W, H);
-    const now = tube; tube = old.tube; for (let i = 0; i < tube.n; i++) if (old.holes[i]) drawHole(i, old.holes); drawRim(G, old.holes); tube = now; ctx.restore();
+    const now = { tube, U, cx, cy }; ({ tube, U, cx, cy } = old); for (let i = 0; i < tube.n; i++) if (old.holes[i]) drawHole(i, old.holes); drawRim(G, old.holes); ({ tube, U, cx, cy } = now); ctx.restore();
     const s = ctx.createLinearGradient(x + w - 20, 0, x + w + 46, 0); s.addColorStop(0, 'rgba(0,0,0,0.6)'); s.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = s; ctx.fillRect(x + w - 20, 0, 70, H);
     ctx.drawImage(c, x, 0, w, H);
   }
 
-  /** Fit the window. Gives true when the size changed. */
-  function fit(w, h, ratio, G) {
+  /** Fit the window. o: { touch: the touch layout, pad: the safe area's insets }. */
+  function fit(w, h, ratio, G, o) {
+    touch = !!(o && o.touch); if (o && o.pad) pad = o.pad;
     W = w; H = h; R = Math.min(2, ratio || 1); canvas.width = Math.round(W * R); canvas.height = Math.round(H * R); canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
-    U = Math.min(tune.unit * W, tune.unit * H); cx = W / 2; cy = (W < H ? tune.centreYTall : tune.centreY) * H; old = null; cloth = null; plan(); fx.scraps = []; fx.pops = [];
-    if (G) { const pos = fx.pos; setTube(G); fx.pos = pos; if (G.switched || G.mode !== 'change') clothStrip(); }
+    if (G) tube = G.tube; frameTube(); old = null; cloth = null; plan(); fx.scraps = []; fx.pops = [];
+    if (G) { const pos = fx.pos, death = fx.death; setTube(G); fx.pos = pos; if (death) fx.death = Object.assign(death, { c: craftPlace() }); if (G.switched || G.mode !== 'change') clothStrip(); }
   }
-  return { ctx, INK, fit, warm: () => { clothStrip(); }, setTube, step, onEvent, play, text, textSize, plate, outlined, figure, shuttle, spark, craftPlace, middle, edge, mix, alpha, mk, ease,
-    get W() { return W; }, get H() { return H; }, get U() { return U; }, get R() { return R; }, get cx() { return cx; }, get cy() { return cy; }, get fx() { return fx; }, kinds: Object.keys(figures) };
+  return { ctx, INK, fit, warm: () => { clothStrip(); }, setTube, step, onEvent, play, text, textWidth, textSize, plate, outlined, figure, shuttle, spark, craftPlace, middle, edge, mix, alpha, mk, ease,
+    tubeBox, get pad() { return pad; }, get W() { return W; }, get H() { return H; }, get U() { return U; }, get R() { return R; }, get cx() { return cx; }, get cy() { return cy; }, get fx() { return fx; }, kinds: Object.keys(figures) };
 }
 root.makeLook = makeLook;
 })(window);

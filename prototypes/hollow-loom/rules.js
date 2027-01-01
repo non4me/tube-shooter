@@ -13,7 +13,8 @@
 // cmd, every part optional:
 //   dir, fresh   -1, 0 or 1 along the rising index, held on the keys; fresh: this is a new press
 //   target       the lane a pointer asks for, or -1
-//   slide        lanes the thumb moved in this step (a fraction); slideClear: the thumb lifted
+//   slide        lanes the thumb moved in this step (a fraction); slideEnd: the thumb lifted, whole
+//                lanes still owed are paid at once; slideClear: forget them (focus lost)
 //   fire         held
 //   net          what the net's button did, in order: 'down', 'up' (button or key), 'tap', 'lift'
 //                (thumb), 'let' (focus lost or paused: let go without dropping)
@@ -90,7 +91,7 @@ function makeRules(tune, TABLES) {
     G.enemies = []; G.shots = []; G.spits = []; G.pending = [];
     G.nextGroup = 0; G.levelT = 0; G.groupT = 0; G.emptyT = 0; G.lastFirst = -1; G.collapsed = false; G.trioSeen = false;
     G.thread = null; G.spool = Math.max(G.spool, tune.spoolStart);
-    Object.assign(G.craft, { lane: G.tube.start, lastDir: 0, cool: 0, keyMoves: 0, slide: 0, tautDir: 0 });
+    Object.assign(G.craft, { lane: G.tube.start, lastDir: 0, cool: 0, keyMoves: 0, slide: 0, stopped: 0, tautDir: 0 });
     emit('tube', { level: L });
   }
 
@@ -197,8 +198,13 @@ function makeRules(tune, TABLES) {
   function steer(G, cmd) {
     const c = G.craft;
     if (c.cool > 0) c.cool--;
-    if (cmd.slideClear) c.slide = 0;
+    if (cmd.slideClear) c.slide = c.stopped = 0;
+    if (cmd.slide && c.stopped === -Math.sign(cmd.slide)) { c.slide = 0; c.stopped = 0; } // turning back from a stop answers at once
     if (cmd.slide) c.slide = Math.max(-tune.touchKeep, Math.min(tune.touchKeep, c.slide + cmd.slide));
+    if (cmd.slideEnd) { // a quick sweep gets every lane it asked for, one by one, before its net falls
+      for (; Math.abs(c.slide) >= 1 && moveCraft(G, Math.sign(c.slide)); c.slide -= Math.sign(c.slide));
+      c.slide = 0; c.stopped = 0;
+    }
     if (cmd.dir) {
       if (cmd.fresh) { c.cool = 0; c.keyMoves = 0; c.tautDir = 0; }
       if (c.cool <= 0 && moveCraft(G, cmd.dir)) { c.keyMoves++; c.cool = c.keyMoves === 1 ? tune.keyFirstSteps : tune.keyNextSteps; }
@@ -208,7 +214,7 @@ function makeRules(tune, TABLES) {
     if (c.cool > 0) return;
     if (Math.abs(c.slide) >= 1) {
       const d = Math.sign(c.slide);
-      if (moveCraft(G, d)) { c.slide -= d; c.cool = tune.pointerSteps; }
+      if (moveCraft(G, d)) { c.slide -= d; c.cool = tune.pointerSteps; c.stopped = 0; } else { c.slide = 0; c.stopped = d; }
     } else if (cmd.target >= 0) {
       const d = wayTo(G, cmd.target);
       if (d && moveCraft(G, d)) c.cool = tune.pointerSteps;

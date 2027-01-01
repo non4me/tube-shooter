@@ -5,16 +5,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Hollow Loom</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #0B0E1F; overflow: hidden; overscroll-behavior: none; }
-  body { font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html, body { position: fixed; inset: 0; margin: 0; background: #0B0E1F; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+  body { font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   canvas { display: block; touch-action: none; }
+  #safe { position: fixed; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="safe"></div>
 <script src="config.js"></script>
 <script src="rules.js"></script>
 <script src="sound.js"></script>
@@ -53,7 +55,12 @@ const FIRE = ['Space', 'KeyZ', 'KeyJ'], NET = ['KeyX', 'KeyK'];
 let scene = 'title', G, sceneT = 0, now = 0; // now: seconds of steps, the only clock the input uses
 let freeze = 0, resumeT = 0, gnawT = 0, newBest = false, events = [];
 const learned = { move: 0, fire: false, net: false }; // prompts finished stay away until the page is reloaded
-let device = window.matchMedia && matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse'; // prompts only: the last one used
+// The mode is the layout (numbers 3): any fine pointer means a mouse, and a mouse comes first. Use corrects a wrong report.
+const finePointer = window.matchMedia ? matchMedia('(any-pointer: fine)') : { matches: true };
+let mode = finePointer.matches ? 'mouse' : 'touch', mouseShown = false; // mouseShown: a real mouse has moved or clicked
+let device = mode;            // the last one used: 'mouse', 'keys' or 'touch'; only the prompts' wording in mouse mode
+function setMode(m) { if (mode === m) return; mode = m; mouse.seen = mouse.seen && m === 'mouse'; fit(); }
+if (finePointer.addEventListener) finePointer.addEventListener('change', () => { if (finePointer.matches) { setMode('mouse'); device = 'mouse'; } else mouseShown = false; }); // plugged in or taken away
 function newSeed() { return Number(params.get('seed')) || tune.seed || ((Date.now() ^ (performance.now() * 1000)) >>> 0) % 2147483647 + 1; }
 
 // ---- Input (numbers 3) ------------------------------------------------------------------------------
@@ -62,14 +69,15 @@ let dirs = [], fresh = null, steer = null, lastKeyMove = null; // direction keys
 const keyMemory = {};         // name -> { way, until }
 const mouse = { x: 0, y: 0, seen: false, on: false, wake: null, left: false, right: false };
 let target = null;            // the pointer's lane
-const thumb = { id: null, x: 0, y: 0, x0: 0, y0: 0, t: 0, moved: false, fire: false, dx: 0, dy: 0, lifted: false };
+const thumb = { id: null, x: 0, y: 0, x0: 0, y0: 0, t: 0, moved: false, fire: false, dx: 0, dy: 0, lifted: '', button: null };
+let lastTouch = -1e9;         // ms; browsers imitate a mouse after a touch
 let netQueue = [];            // 'down' 'up' 'tap' 'lift' 'let', in order
 const near = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 
 function keysSteer() { mouse.on = false; mouse.wake = [mouse.x, mouse.y]; target = null; }
 function pressDir(name) { fresh = name; keysSteer(); }
 function letGo() { // focus lost: every held input counts as let go, without dropping the net
-  held.clear(); dirs = []; fresh = null; steer = null; mouse.left = mouse.right = false; thumb.id = null; thumb.fire = false; thumb.lifted = true; netQueue = ['let'];
+  held.clear(); dirs = []; fresh = null; steer = null; mouse.left = mouse.right = false; thumb.id = null; thumb.fire = false; thumb.dx = thumb.dy = 0; thumb.lifted = 'clear'; netQueue = ['let'];
 }
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -77,7 +85,8 @@ addEventListener('keydown', e => {
   const c = e.code;
   if (c === 'Space' || c.startsWith('Arrow')) e.preventDefault();
   if (e.repeat || held.has(c)) return;
-  held.add(c); device = 'keys';
+  if (!c || /^(Shift|Control|Alt|Meta|Audio|Volume|Browser|Power)/.test(c)) return; // no key of a game
+  setMode('mouse'); held.add(c); device = 'keys';
   if (c === 'KeyM') { act('sound'); return; }
   if (c === 'KeyF') { act('flash'); return; }
   if (DIRS[c]) { dirs.push({ c, name: DIRS[c] }); if (scene === 'play') pressDir(DIRS[c]); return; }
@@ -99,15 +108,23 @@ addEventListener('keyup', e => {
   if (steer && steer.name === DIRS[c] && steer.way) keyMemory[DIRS[c]] = { way: steer.way, until: now + tune.keyMemory };
   if (dirs.length && !mouse.on) fresh = dirs[dirs.length - 1].name; // the other key is read as a new press
 });
+/** True for a mouse that is there; false for one the browser imitates after a touch or sends without movement. */
+function realMouse(e, pressed) {
+  if (e.timeStamp - lastTouch < 1000) return false;
+  const went = mouse.at && (mouse.at[0] !== e.clientX || mouse.at[1] !== e.clientY); mouse.at = [e.clientX, e.clientY];
+  if (went || pressed) { mouseShown = true; if (mode === 'touch') { setMode('mouse'); device = 'mouse'; } }
+  return mode === 'mouse';
+}
 function moved(x, y) {
   mouse.x = x; mouse.y = y;
   if (!mouse.on && (!mouse.wake || near(x, y, mouse.wake[0], mouse.wake[1]) >= tune.pointerWakePx)) { mouse.on = true; device = 'mouse'; steer = null; }
   mouse.seen = true;
 }
-addEventListener('mousemove', e => moved(e.clientX, e.clientY));
+addEventListener('mousemove', e => { if (realMouse(e)) moved(e.clientX, e.clientY); });
 addEventListener('mousedown', e => {
-  sound.start(); device = 'mouse'; mouse.x = e.clientX; mouse.y = e.clientY; mouse.seen = true; if (!mouse.wake) mouse.on = true;
-  const b = buttonAt(e.clientX, e.clientY);
+  sound.start(); const b = buttonAt(e.clientX, e.clientY); // as it was drawn, before the layout may change
+  if (!realMouse(e, true)) return;
+  device = 'mouse'; mouse.x = e.clientX; mouse.y = e.clientY; mouse.seen = true; if (!mouse.wake) mouse.on = true;
   if (b) { if (e.button === 0) act(b.id); return; }
   if (scene === 'title') { if (e.button === 0) { startRun(); mouse.left = true; } return; }
   const right = e.button === 2 || (e.button === 0 && e.ctrlKey);
@@ -118,27 +135,34 @@ addEventListener('mouseup', e => {
   if (e.button === 0) mouse.left = false;
 });
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('dragstart', e => e.preventDefault());
+for (const type of ['dragstart', 'selectstart', 'dblclick', 'gesturestart', 'gesturechange']) addEventListener(type, e => e.preventDefault(), { passive: false }); // no selection; no pinch on iOS
 const touchOf = e => { for (const t of e.changedTouches) if (t.identifier === thumb.id) return t; return null; };
 addEventListener('touchstart', e => {
-  sound.start(); e.preventDefault(); device = 'touch';
-  if (thumb.id !== null) return; // one thumb
-  const t = e.changedTouches[0], b = buttonAt(t.clientX, t.clientY);
-  if (b) { act(b.id); return; }
+  sound.start(); e.preventDefault(); device = 'touch'; lastTouch = e.timeStamp;
+  if (thumb.id !== null && [...e.touches].some(t => t.identifier === thumb.id)) return; // one thumb
+  const t = e.changedTouches[0], b = buttonAt(t.clientX, t.clientY); // as it was drawn, before the layout may change
+  if (!mouseShown) setMode('touch');
+  if (b && scene !== 'play') { act(b.id); return; }
   if (scene === 'title') { startRun(); return; }
   if (scene !== 'play') return;
   keysSteer(); steer = null; fresh = null;
-  Object.assign(thumb, { id: t.identifier, x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, t: now, moved: false, fire: false, dx: 0, dy: 0, lifted: true });
+  Object.assign(thumb, { id: t.identifier, x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY, t: now, at: e.timeStamp, moved: false, fire: false, button: b ? b.id : null }); // in play a button waits for the lift: a drag that begins on it steers
 }, { passive: false });
 addEventListener('touchmove', e => {
-  e.preventDefault(); const t = touchOf(e); if (!t) return;
+  e.preventDefault(); lastTouch = e.timeStamp; const t = touchOf(e); if (!t) return;
+  follow(t);
+}, { passive: false });
+function follow(t) {
   thumb.dx += t.clientX - thumb.x; thumb.dy += t.clientY - thumb.y; thumb.x = t.clientX; thumb.y = t.clientY;
   if (near(t.clientX, t.clientY, thumb.x0, thumb.y0) >= tune.tapMove) thumb.moved = true;
-}, { passive: false });
+}
 function lift(e, cancelled) {
-  sound.start(); const t = touchOf(e); if (!t) return;
-  netQueue.push(cancelled ? 'let' : !thumb.moved && now - thumb.t < tune.tapTime ? 'tap' : 'lift');
-  thumb.id = null; thumb.fire = false; thumb.lifted = true;
+  sound.start(); lastTouch = e.timeStamp; const t = touchOf(e); if (!t) return;
+  if (!cancelled) follow(t); // the last stretch of a quick sweep counts too
+  const onButton = thumb.button && !thumb.moved;
+  if (!onButton) netQueue.push(cancelled ? 'let' : !thumb.moved && e.timeStamp - thumb.at < tune.tapTime * 1000 ? 'tap' : 'lift'); // by the events' own time: a slow frame must not turn a tap into a hold
+  thumb.id = null; thumb.fire = false; thumb.lifted = cancelled ? 'clear' : 'end';
+  if (onButton && !cancelled && scene === 'play') act(thumb.button);
 }
 addEventListener('touchend', e => lift(e, false));
 addEventListener('touchcancel', e => lift(e, true));
@@ -167,14 +191,16 @@ function insideRim() {
 }
 /** What the player asks of the rules in this step. */
 function command() {
-  const cmd = { target: -1, net: netQueue, slideClear: thumb.lifted };
-  netQueue = []; thumb.lifted = false;
+  const cmd = { target: -1, net: netQueue, slideClear: thumb.lifted === 'clear', slideEnd: thumb.lifted === 'end' };
+  netQueue = [];
   if (fresh) { steer = { name: fresh, way: wayFor(fresh) }; cmd.dir = steer.way; cmd.fresh = true; fresh = null; }
   else if (dirs.length && steer && !mouse.on) cmd.dir = steer.way;
-  if (thumb.id !== null) {
-    const t = G.tube.tangents[G.craft.lane]; cmd.slide = (thumb.dx * t[0] + thumb.dy * t[1]) / (tune.touchLane * Math.min(look.W, look.H)); thumb.dx = thumb.dy = 0;
-    if (thumb.moved || now - thumb.t >= tune.tapTime) thumb.fire = true;
+  if (thumb.id !== null || cmd.slideEnd) {
+    const t = G.tube.tangents[G.craft.lane], lane = Math.max(tune.touchLaneMin, Math.min(tune.touchLaneMax, tune.touchLane * Math.min(look.W, look.H)));
+    cmd.slide = (thumb.dx * t[0] + thumb.dy * t[1]) / lane; thumb.dx = thumb.dy = 0;
+    if (thumb.id === null) { /* lifted: no fire */ } else if (thumb.moved || !thumb.button && now - thumb.t >= tune.tapTime) thumb.fire = true;
   } else if (!cmd.dir) cmd.target = pointerLane();
+  thumb.lifted = '';
   cmd.fire = mouse.left || thumb.fire || FIRE.some(c => held.has(c));
   return cmd;
 }
@@ -196,7 +222,7 @@ function pause() { scene = 'pause'; sceneT = 0; netQueue = ['let']; mouse.right 
 function keepBest() { newBest = G.score > best; if (newBest) { best = G.score; save(); } }
 function startRun() {
   G = rules.create(newSeed()); look.fx.scraps.length = look.fx.pops.length = 0; look.setTube(G);
-  scene = 'play'; sceneT = 0; freeze = 0; resumeT = 0; gnawT = 0; target = null; netQueue = []; thumb.id = null; thumb.fire = false; fresh = null; steer = null; lastKeyMove = null;
+  scene = 'play'; sceneT = 0; freeze = 0; resumeT = 0; gnawT = 0; target = null; netQueue = []; thumb.id = null; thumb.fire = false; thumb.dx = thumb.dy = 0; thumb.lifted = 'clear'; fresh = null; steer = null; lastKeyMove = null;
   if (dirs.length) fresh = dirs[dirs.length - 1].name;
   look.warm(); sound.play('tube');
 }
@@ -224,7 +250,7 @@ function playStep() {
   if (freeze > 0) { freeze--; return; } // the picture holds; what the hands do waits for the next step
   if (G.mode !== 'play') { if (!dirs.length) fresh = null; }
   let cmd = {};
-  if (G.mode === 'play') cmd = command(); else { netQueue = []; thumb.dx = thumb.dy = 0; } // the net needs a new press
+  if (G.mode === 'play') cmd = command(); else { netQueue = []; thumb.dx = thumb.dy = 0; thumb.lifted = 'clear'; } // the net needs a new press
   for (const e of rules.step(G, cmd)) heard(e, cmd);
   look.step(G);
   if (G.mode === 'play' && G.enemies.some(e => e.landed)) { if (gnawT <= 0) { sound.play('crackle'); gnawT = 0.3; } gnawT -= STEP; }
@@ -242,8 +268,9 @@ function step() {
 
 // ---- Screens' pictures ------------------------------------------------------------------------------------------
 const ctx = look.ctx;
+const buttonH = () => mode === 'touch' ? 54 : 44;
 function button(id, label, x, y, o) { // x, y: its centre
-  o = o || {}; const s = size(o.big ? 1.15 : 1), h = Math.max(44, s * 2.2), w = o.w || Math.max(44, label.length * s * 0.68 + s * 1.8), hot = mouse.seen && device === 'mouse' && mouse.x >= x - w / 2 && mouse.x <= x + w / 2 && mouse.y >= y - h / 2 && mouse.y <= y + h / 2;
+  o = o || {}; const s = size(o.big ? 1.15 : 1), h = Math.max(buttonH(), s * 2.2), w = o.w || Math.max(buttonH(), label.length * s * 0.68 + s * 1.8), hot = mouse.seen && device === 'mouse' && mouse.x >= x - w / 2 && mouse.x <= x + w / 2 && mouse.y >= y - h / 2 && mouse.y <= y + h / 2;
   buttons.push({ id, x: x - w / 2, y: y - h / 2, w, h });
   ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 9); ctx.fillStyle = hot ? '#2B3468' : 'rgba(23,28,58,0.94)'; ctx.fill(); ctx.strokeStyle = o.big ? INK.thread : hot ? INK.notch : '#5A659C'; ctx.lineWidth = o.big ? 2 : 1.4; ctx.stroke();
   ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(201,185,138,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x - w / 2 + 4, y - h / 2 + 4, w - 8, h - 8, 6); ctx.stroke(); ctx.setLineDash([]); // stitched on
@@ -253,7 +280,7 @@ function button(id, label, x, y, o) { // x, y: its centre
 const soundLabel = () => `SOUND: ${settings.sound ? 'ON' : 'OFF'}`, flashLabel = () => `FLASHING: ${settings.reduced ? 'LESS' : 'FULL'}`;
 function twoButtons(y, corners) { // corners: out of the tube's way
   const s = size(1), a = 10 * s * 0.68 + s * 1.8, b = 14 * s * 0.68 + s * 1.8, gap = 14, x = look.W / 2 - (a + b + gap) / 2;
-  if (corners) { button('sound', soundLabel(), 24 + a / 2, y, { w: a }); button('flash', flashLabel(), look.W - 24 - b / 2, y, { w: b }); return; }
+  if (corners) { button('sound', soundLabel(), look.pad.left + 24 + a / 2, y, { w: a }); button('flash', flashLabel(), look.W - look.pad.right - 24 - b / 2, y, { w: b }); return; }
   button('sound', soundLabel(), x + a / 2, y, { w: a }); button('flash', flashLabel(), x + a + gap + b / 2, y, { w: b });
 }
 function veil(a) { ctx.fillStyle = `rgba(7,8,19,${a})`; ctx.fillRect(0, 0, look.W, look.H); }
@@ -271,32 +298,41 @@ function wordmark(s, x, y, px) { // the name, woven: warm silk letters with the 
   return logo.w;
 }
 const pulse = () => settings.reduced ? 1 : 0.86 + 0.14 * Math.sin(now * Math.PI * 1.6);
-const CONTROLS = [['MOUSE', 'point to move', 'hold left: fire', 'hold right: net'], ['KEYS', 'arrows or WASD', 'Space: fire', 'hold X: net'], ['TOUCH', 'drag: move, fire', 'tap: pin the net', 'sweep and lift']];
+const CONTROLS = [['MOUSE', 'point to move', 'hold left: fire', 'hold right: net'], ['KEYS', 'arrows or WASD', 'Space: fire', 'hold X: net']];
+const THUMB = [['DRAG', 'to move'], ['HOLD', 'to fire'], ['TAP', 'to pin the net'], ['SWEEP, LIFT', 'to drop it']];
 function drawTitle() {
-  const W = look.W, H = look.H, tall = W < H, s = size(1);
+  const W = look.W, H = look.H, P = look.pad, tall = W < H, s = size(1);
   look.play(G, rules, 1, {}); veil(0.34 + 0.56 * (1 - look.ease(sceneT / 2.4))); // the lamp comes up slowly
-  const px = Math.min(W * 0.105, H * 0.15), ty = tall ? H * 0.14 : H * 0.135; wordmark('HOLLOW LOOM', W / 2, ty, px);
+  const px = Math.min((W - P.left - P.right) * 0.105, H * 0.15), ty = mode === 'touch' ? P.top + 14 + px * 0.55 : H * (tall ? 0.14 : 0.135); wordmark('HOLLOW LOOM', W / 2, ty, px);
   text(`BEST ${best}`, W / 2, ty + px * 0.95, size(1.15), INK.craft, 'center', 700, 1);
-  const lw = Math.min(W - 20, s * 42), row = tall ? s * 3.4 : s * 1.95, top = tall ? look.cy + look.U * 1.18 : H * 0.40, ph = row * 3 + s * 0.8;
-  look.plate(W / 2, top + ph / 2 - s * 0.4, lw, ph, 0.82);
-  CONTROLS.forEach((c, i) => {
-    const y = top + i * row + row / 2, x = W / 2 - lw / 2;
-    if (tall) { text(c[0], x + 14, y - s * 0.72, s, INK.thread, 'left', 800, 1); const col = (lw - 28) / 3; c.slice(1).forEach((t, k) => text(t, k === 0 ? x + 14 : k === 1 ? x + 14 + col * 1.5 : x + lw - 14, y + s * 0.62, s, INK.text, ['left', 'center', 'right'][k], 500)); }
-    else { text(c[0], x + s * 1.2, y, s, INK.thread, 'left', 800, 1); c.slice(1).forEach((t, k) => text(t, x + lw * (0.19 + k * 0.28), y, s, INK.text, 'left', 500)); }
-  });
-  ctx.globalAlpha = pulse(); text(device === 'touch' ? 'TAP TO START' : 'PRESS ENTER OR CLICK', W / 2, tall ? look.cy : H * 0.72, size(1.35), INK.craft, 'center', 800, 1.5); ctx.globalAlpha = 1;
-  twoButtons(tall ? Math.min(H - 40, top + ph + s * 3.4) : H - 48, !tall);
+  const start = (t, y) => { ctx.globalAlpha = pulse(); text(t, W / 2, y, size(1.35), INK.craft, 'center', 800, 1.5); ctx.globalAlpha = 1; };
+  if (mode === 'touch') { // one thumb's four lines, large
+    const yb = H - P.bottom - 14 - buttonH() / 2, above = yb - buttonH() / 2, f = Math.max(16, Math.min(30, W * 0.056, H * 0.05)), row = f * 1.65, ph = row * 4 + f * 0.7, lw = Math.min(W - 24, f * 15.5);
+    const top = tall ? Math.min(above - ph - 10, (look.tubeBox().y1 + above - ph) / 2) : ty + px * 0.95 + s * 1.3;
+    look.plate(W / 2, top + ph / 2, lw, ph, 0.82);
+    THUMB.forEach((c, i) => { const y = top + f * 0.35 + row * (i + 0.5); text(c[0], W / 2 - lw / 2 + f, y, f, INK.thread, 'left', 800); text(c[1], W / 2 - lw / 2 + f * 8, y, f, INK.text, 'left', 600); });
+    start('TAP TO START', tall ? look.cy : (top + ph + H - P.bottom) / 2); twoButtons(yb, !tall); return;
+  }
+  const lw = Math.min(W - 20, s * 42), stack = lw < s * 40, row = s * 1.95, ph = stack ? s * 7.6 : row * 2 + s * 0.8, yb = H - (tall ? 40 : 48), top = tall ? Math.min(look.cy + look.U * 1.18, yb - 30 - ph) : H * 0.40, left = W / 2 - lw / 2;
+  look.plate(W / 2, top + ph / 2, lw, ph, 0.82);
+  CONTROLS.forEach((c, i) => c.forEach((t, k) => { // side by side where a line has no room for all of it
+    const x = stack ? left + s + i * lw / 2 : left + (k ? lw * (0.19 + (k - 1) * 0.28) : s * 1.2), y = stack ? top + s * (1.4 + k * 1.6) : top + s * 0.4 + row * (i + 0.5);
+    text(t, x, y, s, k ? INK.text : INK.thread, 'left', k ? 500 : 800, k ? 0 : 1);
+  }));
+  start('PRESS ENTER OR CLICK', tall ? look.cy : Math.max(H * 0.72, top + ph + s * 2)); twoButtons(tall ? Math.min(yb, top + ph + s * 3.4) : yb, !tall);
 }
 function drawHud(hidePause) {
-  const W = look.W, s = size(1), pad = Math.max(12, s * 0.9), top = pad, live = Math.max(best, G.score);
-  text('SCORE', pad, top + s * 0.3, s, INK.dim, 'left', 700, 1); text(String(G.score), pad, top + s * 1.75, size(1.55), INK.text, 'left', 800);
-  text(`BEST ${live}`, pad, top + s * 3.2, s, INK.dim, 'left', 600, 0.5);
-  text(`LEVEL ${G.level}`, W / 2, top + s * 0.75, size(1.2), INK.text, 'center', 800, 1.5);
-  const bx = W - pad - 22 + 6, by = top + 18;
-  if (!hidePause) { button('pause', '', bx, by, { w: 44 }); ctx.fillStyle = INK.text; for (const k of [-1, 1]) ctx.fillRect(bx + k * 5 - 2.5, by - 9, 5, 18); }
-  const lw = Math.min(W < 520 ? 17 : 34, W * 0.03 + 6), n = G.lives; // lives: small shuttles, the one in play among them
-  for (let i = 0; i < n; i++) { ctx.save(); if (W < 520) ctx.translate(bx + 22 - lw / 2 - i * (lw + 5), by + 36); else ctx.translate(bx - 34 - lw / 2 - i * (lw + 5), by); ctx.rotate(-0.5); const big = look.fx.lifeT > 0 && i === n - 1 ? 1.4 : 1; ctx.scale(big, big); look.shuttle(ctx, lw * 1.1, lw * 0.38, { nozzle: false, thread: 8 }); ctx.restore(); }
-  drawSpool(pad, look.H - pad);
+  const W = look.W, H = look.H, P = look.pad, s = size(1), pad = Math.max(12, s * 0.9), top = P.top + pad, lx = P.left + pad, live = Math.max(best, G.score), touch = mode === 'touch', tall = W < H;
+  text('SCORE', lx, top + s * 0.3, s, INK.dim, 'left', 700, 1); text(String(G.score), lx, top + s * 1.75, size(1.55), INK.text, 'left', 800);
+  text(`BEST ${live}`, lx, top + s * 3.2, s, INK.dim, 'left', 600, 0.5);
+  if (touch && !tall) text(`LEVEL ${G.level}`, lx, top + s * 4.8, size(1.1), INK.text, 'left', 800, 1); // the tube has the whole height
+  else text(`LEVEL ${G.level}`, W / 2, top + s * 0.75, size(1.2), INK.text, 'center', 800, 1.5);
+  const b = touch ? 54 : 44, low = touch && tall, small = touch || W < 520; // low: the thumb's own corner on a phone held upright
+  const bx = W - P.right - (touch ? 10 : pad - 6) - b / 2, by = low ? H - P.bottom - 10 - b / 2 : P.top + (touch ? 10 : pad - 4) + b / 2;
+  if (!hidePause) { button('pause', '', bx, by, { w: b }); ctx.fillStyle = INK.text; for (const k of [-1, 1]) ctx.fillRect(bx + k * 5 - 2.5, by - 9, 5, 18); }
+  const lw = Math.min(small ? 17 : 34, W * 0.03 + 6), n = G.lives, ly = low ? top + s * 0.75 : small ? by + b / 2 + 14 : by, right = small ? bx + b / 2 : bx - 34; // lives: small shuttles, the one in play among them
+  for (let i = 0; i < n; i++) { ctx.save(); ctx.translate(right - lw / 2 - i * (lw + 5), ly); ctx.rotate(-0.5); const big = look.fx.lifeT > 0 && i === n - 1 ? 1.4 : 1; ctx.scale(big, big); look.shuttle(ctx, lw * 1.1, lw * 0.38, { nozzle: false, thread: 8 }); ctx.restore(); }
+  drawSpool(lx, H - P.bottom - pad);
 }
 function drawSpool(x, y) { // the bobbin: eight turns of thread
   const s = size(1), t = Math.max(8, s * 0.55), h = s * 1.5, laid = rules.laid(G), w = t * tune.spoolMax + 14, y0 = y - h;
@@ -325,16 +361,23 @@ function promptNow() {
   if (!learned.net && G.trioSeen && G.spool + rules.laid(G) >= tune.promptThread) return 'net';
   return null;
 }
+/** The prompt stands where nothing plays: beside the tube, or above it when the window is too narrow (numbers 9). */
 function drawPrompt() {
   const what = promptNow(); if (!what) return;
-  const s = size(1.25), side = what === 'move' ? '' : what === 'fire' ? 'left' : 'right', far = G.tube.v[1] < -0.5; // River: V is off the screen, so above the cloth's far end
-  const x = look.cx + G.tube.v[0] * look.U, y = far ? look.middle(G.tube.n >> 1, 1)[1] - s * 2.6 : look.cy + G.tube.v[1] * look.U;
-  const words = what === 'move' ? ['MOVE'] : what === 'fire' ? ['HOLD TO FIRE'] : device === 'touch' ? ['TAP,', 'SWEEP,', 'LIFT'] : ['HOLD,', 'SWEEP,', 'LET GO'];
+  const s = size(1.25), side = what === 'move' ? '' : what === 'fire' ? 'left' : 'right', box = look.tubeBox(), P = look.pad;
+  const words = what === 'move' ? [device === 'touch' ? 'DRAG' : 'MOVE'] : what === 'fire' ? ['HOLD', 'TO FIRE'] : device === 'touch' ? ['TAP,', 'SWEEP,', 'LIFT'] : ['HOLD,', 'SWEEP,', 'LET GO'];
   const name = device === 'mouse' ? 'mouse' : device === 'touch' ? 'thumb' : what === 'move' ? 'ARROWS' : what === 'fire' ? 'SPACE' : 'X';
-  const tall = s * 2.1, wide = name === 'mouse' || name === 'thumb' ? tall * (side ? 0.8 : 1.5) : Math.max(tall * 0.8, name.length * tall * 0.34 + tall * 0.4), total = words.join(' ').length * s * 0.6, w = wide + total + s * 2;
-  look.plate(x, y, w, s * 2.9, 0.66); icon(name, x - w / 2 + s * 0.6 + wide / 2, y, tall, side);
-  const at = what !== 'net' ? 0 : !G.thread ? 0 : rules.laid(G) < 3 ? 1 : 2; let px = x - w / 2 + wide + s * 1.2;
-  words.forEach((t, k) => { px += text(t, px, y + 1, s, words.length > 1 && k === at ? INK.thread : INK.text, 'left', 800) + s * 0.32; });
+  const at = what !== 'net' ? 0 : !G.thread ? 0 : rules.laid(G) < 3 ? 1 : 2, ink = k => what === 'net' && k === at ? INK.thread : INK.text;
+  const tall = s * 2.1, wide = name === 'mouse' || name === 'thumb' ? tall * (side ? 0.8 : 1.5) : Math.max(tall * 0.8, name.length * tall * 0.34 + tall * 0.4);
+  const column = Math.max(wide, s * 4.9) + s * 1.2, h = tall + words.length * s * 1.4 + s * 1.2;
+  if (box.x0 - P.left - 12 >= column) { // beside it, one word a line
+    const x = box.x0 - 6 - column / 2, y0 = look.H / 2 - h / 2; look.plate(x, look.H / 2, column, h, 0.66); icon(name, x, y0 + s * 0.6 + tall / 2, tall, side);
+    words.forEach((t, k) => text(t, x, y0 + s * 1.4 + tall + k * s * 1.4, s, ink(k), 'center', 800));
+  } else {
+    const gap = s * 0.32, w = wide + s * 1.8 + words.reduce((n, t) => n + look.textWidth(t, s, 800) + gap, -gap), hud = P.top + Math.max(12, size(1) * 0.9) + size(1) * 3.9 + (mode === 'mouse' && look.W < 520 ? 10 : 0), y = Math.max(hud + s * 1.3, box.y0 - s * 1.45);
+    look.plate(look.W / 2, y, w, s * 2.6, 0.66); icon(name, look.W / 2 - w / 2 + s * 0.6 + wide / 2, y, tall, side); let px = look.W / 2 - w / 2 + wide + s * 1.2;
+    words.forEach((t, k) => { px += text(t, px, y + 1, s, ink(k), 'left', 800) + gap; });
+  }
   if (what === 'net') { // the way to sweep: clockwise along the rim from the pin
     const from = G.thread ? G.thread.pin : G.craft.lane, pts = []; for (let k = 0; k <= 2; k++) pts.push(look.middle(Geo.lane(G.tube, from + k), 0.1));
     ctx.globalAlpha = 0.8; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; const a = Math.atan2(pts[2][1] - pts[1][1], pts[2][0] - pts[1][0]), h = look.U * 0.085, e = pts[2];
@@ -348,12 +391,14 @@ function drawChange() {
   if (G.bonus) look.outlined(`WHOLE CLOTH +${G.bonus}`, x, y + big * 0.95, size(1.3), INK.thread);
   if (G.switched) { ctx.globalAlpha = Math.min(1, (t - tune.changeHold) / 0.2); look.outlined(`LEVEL ${G.level}`, x, y, big, INK.craft); ctx.globalAlpha = 1; }
 }
-function drawPlay(al) { look.play(G, rules, resumeT > 0 || freeze > 0 || scene !== 'play' ? 1 : al, {}); drawPrompt(); drawChange(); }
+function drawPlay(al) { look.play(G, rules, resumeT > 0 || freeze > 0 || scene !== 'play' ? 1 : al, { prompt: scene === 'play' ? drawPrompt : null }); drawChange(); }
 function drawPause() {
-  drawPlay(1); drawHud(true); veil(0.66); const x = look.W / 2, s = size(1), y = look.H * 0.5; look.plate(x, y, Math.min(look.W - 24, s * 26), s * 19, 0.86);
-  text('PAUSED', x, y - s * 6.6, size(2.2), INK.craft, 'center', 800, 3);
-  button('resume', 'RESUME', x, y - s * 3, { big: true, w: s * 15 }); button('restart', 'RESTART', x, y + s * 0.6, { w: s * 15 }); twoButtons(y + s * 4.2);
-  text(device === 'touch' ? '' : 'P: resume    R: restart', x, y + s * 7.4, s, INK.dim, 'center', 500);
+  drawPlay(1); drawHud(true); veil(0.66);
+  const x = look.W / 2, s = size(1), bh = Math.max(buttonH(), s * 2.5), gap = Math.max(10, s * 0.6), keys = mode === 'mouse', h = s * 4.6 + bh * 3 + gap * 2 + (keys ? s * 3 : s * 1.2); let y = (look.H - h) / 2;
+  look.plate(x, look.H / 2, Math.min(look.W - 16, s * 26), h, 0.86);
+  text('PAUSED', x, y + s * 2.5, size(2.2), INK.craft, 'center', 800, 3); y += s * 4.6 + bh / 2;
+  button('resume', 'RESUME', x, y, { big: true, w: s * 15 }); button('restart', 'RESTART', x, y += bh + gap, { w: s * 15 }); twoButtons(y += bh + gap);
+  if (keys) text('P: resume    R: restart', x, y + bh / 2 + s * 1.5, s, INK.dim, 'center', 500);
 }
 function drawOver() {
   look.play(G, rules, 1, {}); veil(0.42); const x = look.W / 2, s = size(1), y = look.H * 0.48, w = Math.min(look.W - 24, s * 30); look.plate(x, y, w, s * 20.5, 0.84);
@@ -361,8 +406,8 @@ function drawOver() {
   text('SCORE', x, y - s * 5.2, s, INK.dim, 'center', 700, 1); text(String(G.score), x, y - s * 3.2, size(2.5), INK.text, 'center', 800);
   if (newBest) text('NEW BEST', x, y - s * 0.9, size(1.25), INK.thread, 'center', 800, 2); else text(`BEST ${best}`, x, y - s * 0.9, size(1.1), INK.dim, 'center', 700, 1);
   text(`LEVEL ${G.level}`, x - w * 0.24, y + s * 1.4, size(1.15), INK.text, 'center', 700); text(`BIGGEST NET \u00d7${G.biggest}`, x + w * 0.19, y + s * 1.4, size(1.15), INK.text, 'center', 700);
-  button('again', 'PLAY AGAIN', x, y + s * 4.8, { big: true, w: s * 15 });
-  text('PRESS R TO PLAY AGAIN', x, y + s * 8.4, s, INK.dim, 'center', 600, 0.5);
+  button('again', 'PLAY AGAIN', x, y + s * (mode === 'touch' ? 6 : 4.8), { big: true, w: s * 15 });
+  if (mode === 'mouse') text('PRESS R TO PLAY AGAIN', x, y + s * 8.4, s, INK.dim, 'center', 600, 0.5);
 }
 function drawFigures() {
   ctx.setTransform(look.R, 0, 0, look.R, 0, 0); ctx.fillStyle = '#14183A'; ctx.fillRect(0, 0, look.W, look.H); const all = look.kinds.concat(['craft', 'spit']), w = look.W / all.length, y = look.H * 0.4, k = Math.min(w * 0.78, look.H * 0.4);
@@ -390,13 +435,24 @@ function frame() { tick(); requestAnimationFrame(frame); }
 // A headless browser on a time budget runs timers but almost no animation frames: a timer ticks
 // when no frame has come for 100 ms on a visible page; a hidden tab stays paused.
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
-function fit() { look.fit(innerWidth, innerHeight, devicePixelRatio, G); }
+let fitted = '';
+/** Lays everything out for the window, the mode and the notch; play goes on. */
+function fit() {
+  const c = getComputedStyle(document.getElementById('safe')), px = v => parseFloat(v) || 0, pad = { top: px(c.paddingTop), right: px(c.paddingRight), bottom: px(c.paddingBottom), left: px(c.paddingLeft) };
+  const now = [innerWidth, innerHeight, devicePixelRatio, mode, ...Object.values(pad)].join(); if (now === fitted) return;
+  fitted = now; look.fit(innerWidth, innerHeight, devicePixelRatio, G, { touch: mode === 'touch', pad }); target = null;
+}
 addEventListener('resize', fit);
+addEventListener('orientationchange', () => { fit(); for (const ms of [100, 400]) setTimeout(fit, ms); }); // some phones tell the new size late
 
 // ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----------------------------------
 const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
 window.game = {
   get scene() { return scene; },
+  /** 'mouse' or 'touch': the layout. */
+  get mode() { return mode; },
+  /** The buttons now on the screen: id, x, y, w, h in CSS px. */
+  get buttons() { return buttons; },
   /** The whole state of the rules: see create() in rules.js. */
   get state() { return G; },
   press(code) { key('keydown', code); key('keyup', code); },
