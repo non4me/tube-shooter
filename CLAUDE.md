@@ -5,7 +5,7 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 
 ## Technology Stack
 
-- **Engine**: Web (Vite 8.3.4)
+- **Engine**: Web (Vite 8.4.6)
 - **Language**: TypeScript
 - **Version Control**: Git with trunk-based development
 - **Build System**: Vite — `npm run build` for `dist/`, `npm run build:single` for one self-contained HTML file
