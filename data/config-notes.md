@@ -1,0 +1,60 @@
+# The values' notes
+
+What `prototypes/hollow-loom/config.js` said beside its values, kept here because `data/config.json`
+holds no comments. The values themselves are in `data/config.json`.
+
+- `seed`: 0: from the clock; ?seed=N in the address wins
+- `volume`: master
+- `voices`: sounds at once, the oldest stops first
+
+Tube (2)
+- `unit`: U, part of the smaller window side
+- `centreYTall`: when W < H
+- `perspective`: s(d) = 1 / (1 + this * d)
+- `bodyMinTouch`: the same in the touch layout
+Touch layout (3): the tube fills what these leave free
+- `touchRim`: U round the rim, for the craft
+- `touchHud`: text sizes kept on top in portrait: HUD and prompt
+- `touchThumb`: of H kept at the bottom in portrait
+- `touchSide`: of W kept on each side in landscape
+
+Craft and input (3); steps are 1/60 s
+- `pointerSteps`: mouse and touch: steps a lane
+- `pointerNearer`: another lane must be this much nearer
+- `pointerDeadU`: inside a closed rim, farther than this: no change
+- `pointerWakePx`: movement that takes steering back from the keys
+- `keyMemory`: s a released key keeps its way round
+- `touchLane`: part of min(W, H) a lane
+- `touchLaneMin`: px: always more than a tap may move
+- `touchLaneMax`: px: a thumb does not grow with a tablet
+- `touchKeep`: lanes a thumb can be ahead
+- `tapMove`: px
+
+Gun (4)
+- `shotSpeed`: d/s
+
+Net (5)
+- `spoolStart`: also the least at each level and after a lost life
+- `netMin`: lanes for letting go to drop it
+- `netFall`: s from the rim to the far end
+
+Enemies, shared (6)
+- `spitSpeed`: d/s, times (1 + f) / 2
+- `noRoomStep`: s a lane
+
+Lives, rim, score (7)
+- `collapsePart`: of the lanes, rounded up
+
+Levels (8)
+- `crowd`: alive or arriving: the next group waits
+- `lateSpitsEvery`: levels for one spit more
+
+Screens (9)
+- `wipeTime`: s the cloth takes to cross
+- `textPart`: of min(W, H)
+
+Look and effects (10)
+- `catchUp`: s the craft's picture trails its lane
+- `rimWarn`: holes left before the collapse
+- `litSize`: a lacewing lighting up, times its size
+- `holeLong`: a hole's tears where V is far off the cloth (River)

@@ -178,3 +178,8 @@ $RECYCLE.BIN/
 studio/runs/
 studio/home/
 node_modules/
+
+# === Web: Vite, Vitest and Playwright output ===
+dist-single/
+.vitest/
+/playwright-report/

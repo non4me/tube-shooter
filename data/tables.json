@@ -1,0 +1,35 @@
+{
+  "tubes": [
+    {"name":"Hive","closed":true,"v":[0,-0.05],"start":2,"pts":"1,0 0.75,0.43 0.5,0.87 0,0.87 -0.5,0.87 -0.75,0.43 -1,0 -0.75,-0.43 -0.5,-0.87 0,-0.87 0.5,-0.87 0.75,-0.43"},
+    {"name":"Drop","closed":true,"v":[0,0.2],"start":0,"pts":"0,1 -0.34,0.9 -0.57,0.63 -0.62,0.28 -0.54,-0.07 -0.39,-0.4 -0.2,-0.7 0,-1 0.2,-0.7 0.39,-0.4 0.54,-0.07 0.62,0.28 0.57,0.63 0.34,0.9"},
+    {"name":"River","closed":false,"v":[0,-1],"start":2,"pts":"1.15,0.45 0.97,0.55 0.78,0.62 0.58,0.65 0.37,0.62 0.18,0.55 0,0.45 -0.18,0.35 -0.37,0.28 -0.57,0.25 -0.76,0.22 -0.95,0.17 -1.13,0.10"},
+    {"name":"Almond","closed":true,"v":[0,0],"start":3,"pts":"1.12,0 0.89,0.26 0.64,0.49 0.34,0.66 0,0.72 -0.34,0.66 -0.64,0.49 -0.89,0.26 -1.12,0 -0.89,-0.26 -0.64,-0.49 -0.34,-0.66 0,-0.72 0.34,-0.66 0.64,-0.49 0.89,-0.26"},
+    {"name":"Bean","closed":true,"v":[0,0.12],"start":4,"pts":"1.02,0.1 0.97,0.44 0.76,0.7 0.44,0.84 0.1,0.88 -0.24,0.87 -0.58,0.8 -0.86,0.61 -1.02,0.3 -0.98,-0.03 -0.77,-0.3 -0.44,-0.41 -0.1,-0.37 0.24,-0.4 0.58,-0.38 0.87,-0.21"},
+    {"name":"Sickle","closed":false,"v":[0,0],"start":5,"pts":"0.99,-0.12 0.97,0.2 0.84,0.49 0.62,0.73 0.35,0.89 0.03,0.95 -0.28,0.91 -0.56,0.76 -0.77,0.51 -0.88,0.21 -0.89,-0.1 -0.8,-0.41 -0.62,-0.67 -0.36,-0.86 -0.05,-0.95"},
+    {"name":"Shield","closed":true,"v":[0,-0.1],"start":0,"pts":"0,1 -0.31,0.79 -0.57,0.53 -0.76,0.2 -0.84,-0.16 -0.88,-0.53 -0.74,-0.78 -0.37,-0.84 0,-0.9 0.37,-0.84 0.74,-0.78 0.88,-0.53 0.84,-0.16 0.76,0.2 0.57,0.53 0.31,0.79"},
+    {"name":"Bell","closed":true,"v":[0,0.25],"start":0,"pts":"0,0.8 -0.34,0.8 -0.69,0.8 -0.98,0.78 -0.79,0.5 -0.67,0.18 -0.6,-0.16 -0.48,-0.48 -0.29,-0.74 0,-0.92 0.29,-0.74 0.48,-0.48 0.6,-0.16 0.67,0.18 0.79,0.5 0.98,0.78 0.69,0.8 0.34,0.8"},
+    {"name":"Hook","closed":false,"v":[0.05,-0.1],"start":5,"pts":"0.95,-0.05 0.91,0.24 0.84,0.51 0.64,0.72 0.38,0.84 0.1,0.9 -0.19,0.89 -0.46,0.81 -0.71,0.67 -0.88,0.44 -0.89,0.15 -0.87,-0.14 -0.84,-0.42 -0.82,-0.71 -0.8,-1"},
+    {"name":"Ammonite","closed":true,"v":[0,0],"start":16,"pts":"0,0.62 -0.29,0.59 -0.54,0.43 -0.7,0.18 -0.75,-0.11 -0.67,-0.4 -0.5,-0.64 -0.26,-0.8 0.03,-0.87 0.33,-0.83 0.59,-0.7 0.8,-0.49 0.94,-0.23 0.99,0.06 0.95,0.35 0.83,0.62 0.56,0.74 0.27,0.74"}
+  ],
+  "kinds": {
+    "M": {"name":"Miller","brain":"climb","climb":0.15,"hits":1,"gnaw":2.5,"points":50,"color":"#B79CFF","note":"A4"},
+    "L": {"name":"Lacewing","brain":"hover","climb":0.2,"hits":1,"gnaw":2.5,"points":100,"color":"#8FE36B","note":"C5","hoverAt":0.5,"rounds":3,"light":0.6,"sidestep":0.3,"rest":1},
+    "S": {"name":"Silverfish","brain":"dodge","climb":0.19,"hits":1,"gnaw":1.5,"points":150,"color":"#A9D4FF","note":"E5","sees":0.18,"sidestep":0.18,"ready":0.8},
+    "W": {"name":"Weevil","brain":"climb","climb":0.1,"hits":8,"gnaw":3.5,"points":200,"color":"#FF9A3D","note":"A3","push":0.04,"pushMax":0.95}
+  },
+  "levels": [
+    {"f":1,"gap":2.3,"spits":0,"groups":"M M MMM M MM M MMM MM M MMM","place":{"0":2,"2":0}},
+    {"f":1.1,"gap":2.2,"spits":2,"groups":"M MM L MMM M L MM MMM L MM M MMM LM MM"},
+    {"f":1.2,"gap":2.1,"spits":2,"groups":"MM S MM L S MMM LM S MM L MMM SM MM LM S MMM"},
+    {"f":1.3,"gap":2,"spits":3,"groups":"MM W MMM S L MM WM MMM S LM MM W MMM L SS MM MMM"},
+    {"f":1.4,"gap":1.9,"spits":3,"groups":"MMM SS ML W MMM LL MSM MM W MMMM S LM MM WM MMM L SMS MMM"},
+    {"f":1.47,"gap":1.8,"spits":4,"groups":"MMM LM SS MWM MMM L SMS MM WL MMM SS MLM MMMM W LM SMS MMM LL MMM"},
+    {"f":1.54,"gap":1.7,"spits":4,"groups":"SMS MMM WL MM LML SS MMMM W MSM LL MMM WM SS MMM LML W MMMM S MLM MMM SS"},
+    {"f":1.61,"gap":1.6,"spits":5,"groups":"MMMM WW SMS LL MMM MSM WLW MMM SS MMMM LML MM WS MMM LL SMS WM MMMM SS MLM MMM WL"},
+    {"f":1.68,"gap":1.5,"spits":5,"groups":"MLM SSS MMM WM MMMM LL SMS WW MMM MLM SS MMMM WLM MMM SMS LL MMMM WSW MMM LML SS MMMM WM MLM"},
+    {"f":1.75,"gap":1.4,"spits":6,"groups":"MMMM LWL SSS MMM WMW MLM MMMM SS LL WW MMMM SMS MLM MMM WSW MMMM LML SSS MMMM WLW MSM LL MMMM WW SMS MMMM"}
+  ],
+  "lateFrom": 6,
+  "lateCycle": 5,
+  "lateGroups": "MMM SMS WL MLM SWS"
+}
