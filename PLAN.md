@@ -40,7 +40,7 @@ billed on the subscription. A stage that hits its cap stops and is re-planned, n
 - [x] 0 Study and plan
 - [x] 1 Foundation
 - [x] 2 Design: Hollow Loom, critic's 10 findings applied
-- [ ] 3 First build
+- [x] 3 First build: played in Chrome by the coordinator, 59.8 fps, no console errors
 - [ ] 4 Review and fixes
 - [ ] 5 Grow
 - [ ] 6 Content
