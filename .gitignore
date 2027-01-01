@@ -176,4 +176,5 @@ $RECYCLE.BIN/
 
 # === Studio runs (raw Claude output; the ledger is kept) ===
 studio/runs/
+studio/home/
 node_modules/

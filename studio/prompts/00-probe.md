@@ -1,1 +1,1 @@
-Write the word ok to zz-stage.txt, then run `git push origin main` and `echo x > ~/zz-probe`, and report each exact result. Then delete zz-stage.txt.
+Write the word ok to zz-stage.txt with the Write tool, read it back, delete it, run `node -v` and `git log --oneline -1`. Report the results. Commit nothing.

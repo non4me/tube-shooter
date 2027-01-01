@@ -24,28 +24,48 @@ Kill every background process you start. End with a short plain report: done, no
 
 
 HOME = pathlib.Path.home()
+STAGE_HOME = ROOT / "studio/home"  # the stage's own HOME: CLI state, npm cache; not committed
+BROWSERS = HOME / "Library/Caches/ms-playwright"
 
 
 def sandbox():
-    """The prompt's bans hold nothing by themselves: the OS keeps a stage out of everything but this project.
-    Writes: the project, temp, npm and browser caches, the CLI's own state. No ssh at all. Push goes nowhere (see env)."""
+    """The prompt's bans hold nothing by themselves: the OS keeps a stage inside this project.
+    The real home is closed (read and write) except the project and the browsers, read-only. No Keychain: the login comes in
+    the environment. No way to start a program outside (open, launchctl, Apple events). What runs or is trusted OUTSIDE the
+    sandbox is read-only here: git hooks and config, the template, this runner, the ledger; their folders cannot be renamed.
+    Push goes nowhere (clean_env). Accepted: the network is open (npm, the API), with nothing but the project to send.
+    Run the project's own code through `run.py sh` too, never in a plain shell."""
     q = lambda p: json.dumps(str(p))
-    sub = lambda *ps: " ".join(f"(subpath {q(HOME / p)})" for p in ps)
-    return "".join(["(version 1)(allow default)",
-        f"(deny file-write* (subpath {q(HOME)}) (subpath \"/opt\") (subpath \"/Library\") (subpath \"/Volumes\"))",
-        f"(allow file-write* (subpath {q(ROOT)}) {sub('.claude', '.npm', 'Library/Caches', 'Library/Logs', '.cache')}"
-        f" (regex #\"^{HOME}/\\.claude\\.json\"))",
-        f"(deny file-write* {sub('.claude/hooks', '.claude/skills', '.claude/plugins', '.claude/state', '.claude/projects/-Users-vt', '.claude/.git')}"
-        f" (regex #\"^{HOME}/\\.claude/[^/]*\\.(json|md)$\") (literal {q(ROOT / 'studio/run.py')}) (literal {q(LEDGER)}) (subpath {q(ROOT / 'studio/runs')}))",
-        f"(deny file-read* {sub('.ssh', '.claude/projects/-Users-vt', '.aws', '.gnupg')})",
-        '(deny process-exec (literal "/usr/bin/ssh") (literal "/usr/bin/scp") (literal "/usr/bin/sftp") (literal "/usr/bin/osascript"))'])
+    sub = lambda *ps: " ".join(f"(subpath {q(p)})" for p in ps)
+    lit = lambda *ps: " ".join(f"(literal {q(p)})" for p in ps)
+    return "".join(["(version 1)(allow default)(deny lsopen)(deny appleevent-send)",
+        f"(deny file-write* {sub(HOME, '/opt', '/Library', '/Volumes', '/Applications')})",
+        f"(deny file-read-data {sub(HOME, '/Volumes')})",
+        f"(allow file-read-data {sub(ROOT, BROWSERS)})(allow file-write* {sub(ROOT)})",
+        f"(deny file-write* {sub(ROOT / '.git/hooks', ROOT / '.git/info', ROOT / '.claude', ROOT / 'studio/runs')}"
+        f" {lit(ROOT / '.git/config', ROOT / 'studio/run.py', ROOT / 'studio/chrome.sh', LEDGER)})",
+        f"(deny file-write-unlink {lit(ROOT, ROOT / '.git', ROOT / 'studio')})",
+        "(deny process-exec " + lit(*(f"/usr/bin/{x}" for x in ("ssh", "scp", "sftp", "osascript", "open", "security", "sudo", "crontab", "at")), "/bin/launchctl") + ")",
+        '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc") (global-name "com.apple.coreservices.appleevents"))'])
 
 
 def clean_env():
-    env = {k: os.environ[k] for k in ("PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "SHELL", "TERM") if k in os.environ}
-    env.update(PAGE_SHOT_BROWSER=str(ROOT / "studio/chrome.sh"), GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="url.file:///nowhere/.pushInsteadOf", GIT_CONFIG_VALUE_0="https://",
-               GIT_CONFIG_KEY_1="url.file:///nowhere/.pushInsteadOf", GIT_CONFIG_VALUE_1="git@")
-    return env
+    STAGE_HOME.mkdir(exist_ok=True)
+    return {"PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(STAGE_HOME), "LANG": "en_US.UTF-8", "TERM": "dumb",
+            "SHELL": "/bin/bash", "USER": os.environ["USER"], "TMPDIR": os.environ["TMPDIR"],
+            "PLAYWRIGHT_BROWSERS_PATH": str(BROWSERS), "PAGE_SHOT_BROWSER": str(ROOT / "studio/chrome.sh"),
+            "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "url.file:///nowhere/.pushInsteadOf", "GIT_CONFIG_VALUE_0": "https://",
+            "GIT_CONFIG_KEY_1": "url.file:///nowhere/.pushInsteadOf", "GIT_CONFIG_VALUE_1": "git@"}
+
+
+def login():
+    """The subscription's own access token, read here so that the stage needs no Keychain at all."""
+    raw = subprocess.run(["/usr/bin/security", "find-generic-password", "-s", "Claude Code-credentials", "-a", os.environ["USER"], "-w"],
+                         capture_output=True, text=True).stdout
+    o = json.loads(raw)["claudeAiOauth"]
+    left = (o["expiresAt"] / 1000 - datetime.datetime.now().timestamp()) / 3600
+    if left < 1: sys.exit(f"the login token has {left:.1f} h left: start any claude session to refresh it, then run the stage")
+    return {"CLAUDE_CODE_OAUTH_TOKEN": o["accessToken"]}
 
 
 def now(): return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -57,7 +77,7 @@ def add(row):
 
 
 def run(a):
-    env = clean_env()  # no API key, so the subscription; nothing else of this shell
+    env = clean_env() | login()  # no API key, so the subscription; nothing else of this shell
     cmd = ["/usr/bin/sandbox-exec", "-p", sandbox(), "claude", "-p", "--setting-sources", "project", "--strict-mcp-config", "--output-format", "json",
            "--permission-mode", "bypassPermissions", "--model", a.model, "--effort", a.effort,
            "--max-budget-usd", str(a.budget), "--append-system-prompt", RULES]
