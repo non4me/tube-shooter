@@ -1,0 +1,22 @@
+# arcade.troyanenko.com: nginx with the game's files behind the house Traefik. Lives at /opt/www/sites/arcade on the server.
+name: arcade
+services:
+  arcade-web:
+    image: nginx:stable-alpine
+    container_name: arcade-web
+    restart: unless-stopped
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./conf:/etc/nginx/conf.d:ro
+    networks: [web]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      - "traefik.http.services.arcade-web.loadbalancer.server.port=80"
+      - "traefik.http.routers.arcade.rule=Host(`arcade.troyanenko.com`)"
+      - "traefik.http.routers.arcade.entrypoints=websecure"
+      - "traefik.http.routers.arcade.tls.certresolver=cloudflare"
+      - "traefik.http.routers.arcade.service=arcade-web"
+networks:
+  web:
+    external: true
